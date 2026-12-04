@@ -68246,5 +68246,42 @@ let HVH=$rt_globals.Symbol('jsoClass');
 <script>
 (function(){var CODE="bmcopen",done=false,tries=0;function reveal(){var st=document.getElementById("bm-auto-style");if(st)st.remove();}function go(){var g=document.getElementById("ec-activate");if(!g)return true;if(done)return false;var cb=g.querySelector("input[type=checkbox]"),pw=g.querySelector("input[type=password]"),bt=g.querySelector("button");if(cb&&pw&&bt){done=true;cb.checked=true;cb.dispatchEvent(new Event("change",{bubbles:true}));pw.value=CODE;pw.dispatchEvent(new Event("input",{bubbles:true}));bt.click();}return false;}var iv=setInterval(function(){tries++;if(go()){clearInterval(iv);return;}if(tries>100){clearInterval(iv);reveal();}},50);})();
 </script>
+<script>
+/* Pass Hider — always on. Hides any chat line that is a /login or /register command
+   (with a password after it) from your own screen, so onlookers / screenshares can't
+   read your server password. Matches login commands at the start of a message (after any
+   name/rank prefix), so normal chat that just mentions "/login" is left alone. Uses the
+   client's own chat objects, so it works the same in every 1.12.2 build. Cleans YOUR
+   display only. */
+(function(){
+  var PRE=/^(?:\s*(?:§.|\[[^\]]{0,24}\]|\([^)]{0,24}\)|<[^>]{1,32}>|[A-Za-z0-9_]{1,16}\s*[:»])\s*)*/;
+  var CMD=/^\/(?:login|register|reg|changepassword|changepass|cpw|l)\s+\S/i;
+  function api(){return window.__ecAPI||null;}
+  function mc(){return window.__ecMC||null;}
+  function text(x){
+    if(!x)return"";
+    var s="";try{s=(api()&&api().str(x.fP))||"";}catch(e){}
+    var c=x.b_;
+    if(c&&c.e&&c.e.data&&typeof c.b==="number"){for(var i=0;i<c.b;i++){try{s+=text(c.e.data[i]);}catch(e){}}}
+    return s;
+  }
+  function isPass(t){ return CMD.test(String(t).replace(PRE,"")); }
+  function scan(){
+    var m=mc();if(!m||!m.dy||!m.ja||!m.ja.sM)return;
+    var GP=m.ja.sM.GP;
+    if(!GP||!GP.e||!GP.e.data||typeof GP.b!=="number")return;
+    for(var i=GP.b-1;i>=0;i--){
+      var line=GP.e.data[i];if(!line)continue;
+      var t;try{t=text(line.a0F);}catch(e){continue;}
+      if(t&&isPass(t)){
+        for(var j=i;j<GP.b-1;j++)GP.e.data[j]=GP.e.data[j+1];
+        GP.e.data[GP.b-1]=null;GP.b=GP.b-1;
+      }
+    }
+  }
+  setInterval(function(){try{scan();}catch(e){}},120);
+})();
+</script>
+
 </body>
 </html>
