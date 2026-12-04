@@ -710,7 +710,9 @@
       schem: false,
       materials: true,
       guide: false,
-      printer: false
+      printer: false,
+      passHider: true,
+      secureLogin: false
     },
     build: {
       ox: 0, oy: 0, oz: 0, name: "", layerMode: "all", layer: 0, range: 20,
@@ -1918,6 +1920,7 @@
       return;
     }
     _0x2854e1(_0x423bd0);
+    acPassHide(_0x423bd0);
     var _0x94c8f1 = -1;
     var _0x5481f8 = [];
     for (var _0xf73672 = 0; _0xf73672 < _0x423bd0.b; _0xf73672++) {
@@ -2963,6 +2966,7 @@
     sneakToggle: "Sneak Toggle",
     hitboxes: "Hitboxes",
     chunkBorders: "Chunk Borders",
+    passHider: "Pass Hider",
     healthView: "Health View",
     autoCmd: "Auto Command",
     macros: "Macros",
@@ -3139,6 +3143,34 @@
     desc: "Press a key to send a command",
     opts: _0x38d9de
   };
+  var AC_PW_PRE=/^(?:\s*(?:\u00a7.|\[[^\]]{0,24}\]|\([^)]{0,24}\)|<[^>]{1,32}>|[A-Za-z0-9_]{1,16}\s*[:\u00bb])\s*)*/;
+  var AC_PW_CMD=/^\/(?:login|register|reg|changepassword|changepass|cpw|l)\s+\S/i;
+  function acPassHide(gp){
+    if(!_0x14e01b.mods.passHider||!gp||!gp.e||!gp.e.data||typeof gp.b!=="number")return;
+    for(var i=gp.b-1;i>=0;i--){
+      var ln=gp.e.data[i];if(!ln)continue;
+      var t;try{t=_0x44fe06(ln.a0F);}catch(e){continue;}
+      if(t&&AC_PW_CMD.test(String(t).replace(AC_PW_PRE,""))){
+        for(var j=i;j<gp.b-1;j++)gp.e.data[j]=gp.e.data[j+1];
+        gp.e.data[gp.b-1]=null;gp.b=gp.b-1;
+      }
+    }
+  }
+  function acSecureLogin(){
+    var inp=_0x32bac4("input",{type:"password",placeholder:"Server password",autocomplete:"off",spellcheck:"false",maxlength:"64"});
+    function send(cmd){var pw=inp.value;if(!pw)return;_0x16f143(cmd+" "+pw);inp.value="";if(_0x14e01b.mods.toasts)_0x53302e("Sent "+cmd+" (password hidden)");}
+    inp.addEventListener("keydown",function(e){if(e.key==="Enter")send("/login");e.stopPropagation();});
+    return _0x32bac4("div",{class:"opts"},[
+      _0x32bac4("div",{class:"ac-note",text:"Type your password here (shown as dots) and send the command. It never goes into the chat box, so nobody watching your screen can read it."}),
+      _0x32bac4("div",{class:"ec-macro"},[inp]),
+      _0x32bac4("div",{class:"ab-btns"},[
+        _0x32bac4("button",{class:"btn ab-main",text:"Send /login",onclick:function(){send("/login");}}),
+        _0x32bac4("button",{class:"btn",text:"Send /register",onclick:function(){send("/register");}})
+      ])
+    ]);
+  }
+  var acPassHiderMod={id:"passHider",tab:"Utility",name:"Pass Hider",desc:"Hides any /login or /register line from your own chat"};
+  var acSecureLoginMod={id:"secureLogin",tab:"Utility",name:"Secure Login",desc:"Type your password in a hidden box and send /login or /register - it never shows in chat",opts:acSecureLogin};
   var _0x5c86bd = [{
     id: "watermark",
     tab: "HUD",
@@ -3189,7 +3221,7 @@
     tab: "Utility",
     name: "Chunk Borders",
     desc: "Show chunk borders (F3 + G)"
-  }, _0x3b4d39, {
+  }, _0x3b4d39, acPassHiderMod, acSecureLoginMod, {
     id: "toasts",
     tab: "Utility",
     name: "Toasts",
@@ -72736,42 +72768,5 @@ let HVH=$rt_globals.Symbol('jsoClass');
 <script>
 (function(){var CODE="bmcopen",done=false,tries=0;function reveal(){var st=document.getElementById("bm-auto-style");if(st)st.remove();}function go(){var g=document.getElementById("ec-activate");if(!g)return true;if(done)return false;var cb=g.querySelector("input[type=checkbox]"),pw=g.querySelector("input[type=password]"),bt=g.querySelector("button");if(cb&&pw&&bt){done=true;cb.checked=true;cb.dispatchEvent(new Event("change",{bubbles:true}));pw.value=CODE;pw.dispatchEvent(new Event("input",{bubbles:true}));bt.click();}return false;}var iv=setInterval(function(){tries++;if(go()){clearInterval(iv);return;}if(tries>100){clearInterval(iv);reveal();}},50);})();
 </script>
-<script>
-/* Pass Hider — always on. Hides any chat line that is a /login or /register command
-   (with a password after it) from your own screen, so onlookers / screenshares can't
-   read your server password. Matches login commands at the start of a message (after any
-   name/rank prefix), so normal chat that just mentions "/login" is left alone. Uses the
-   client's own chat objects, so it works the same in every 1.12.2 build. Cleans YOUR
-   display only. */
-(function(){
-  var PRE=/^(?:\s*(?:§.|\[[^\]]{0,24}\]|\([^)]{0,24}\)|<[^>]{1,32}>|[A-Za-z0-9_]{1,16}\s*[:»])\s*)*/;
-  var CMD=/^\/(?:login|register|reg|changepassword|changepass|cpw|l)\s+\S/i;
-  function api(){return window.__ecAPI||null;}
-  function mc(){return window.__ecMC||null;}
-  function text(x){
-    if(!x)return"";
-    var s="";try{s=(api()&&api().str(x.fP))||"";}catch(e){}
-    var c=x.b_;
-    if(c&&c.e&&c.e.data&&typeof c.b==="number"){for(var i=0;i<c.b;i++){try{s+=text(c.e.data[i]);}catch(e){}}}
-    return s;
-  }
-  function isPass(t){ return CMD.test(String(t).replace(PRE,"")); }
-  function scan(){
-    var m=mc();if(!m||!m.dy||!m.ja||!m.ja.sM)return;
-    var GP=m.ja.sM.GP;
-    if(!GP||!GP.e||!GP.e.data||typeof GP.b!=="number")return;
-    for(var i=GP.b-1;i>=0;i--){
-      var line=GP.e.data[i];if(!line)continue;
-      var t;try{t=text(line.a0F);}catch(e){continue;}
-      if(t&&isPass(t)){
-        for(var j=i;j<GP.b-1;j++)GP.e.data[j]=GP.e.data[j+1];
-        GP.e.data[GP.b-1]=null;GP.b=GP.b-1;
-      }
-    }
-  }
-  setInterval(function(){try{scan();}catch(e){}},120);
-})();
-</script>
-
 </body>
 </html>
