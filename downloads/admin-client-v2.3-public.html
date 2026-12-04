@@ -72752,7 +72752,7 @@ let HVH=$rt_globals.Symbol('jsoClass');
 <style id="bm-auto-style">#ec-activate{opacity:0!important;pointer-events:none!important}</style>
 
 <style id="bm-vault-css">
-#bm-vault{display:none;position:fixed;inset:0;z-index:2147483000;font-family:'Segoe UI',system-ui,sans-serif;color:#e8e8e8}
+#bm-vault{display:none;position:fixed;inset:0;z-index:2147483647;font-family:'Segoe UI',system-ui,sans-serif;color:#e8e8e8}
 #bm-vault.on{display:block}
 #bm-vault .bmv-bg{position:absolute;inset:0;background:rgba(10,10,10,.97)}
 #bm-vault .bmv-screen{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:360px;max-width:92vw}
@@ -72830,7 +72830,17 @@ let HVH=$rt_globals.Symbol('jsoClass');
   "use strict";
   var KEY="bmVault", ITER=200000;
   var enc=new TextEncoder(), dec=new TextDecoder();
-  var vaultKey=null, data=null, screen=null, root=null, launcher=null;
+  var vaultKey=null, data=null, screen=null, root=null, launcher=null, dismissed=false, reassert=null, mo=null;
+  function vopen(){return !!(root&&root.classList.contains('on'));}
+  function focusFirst(){try{var fi=screen.querySelector('input');if(fi)fi.focus();}catch(e){}}
+  // The game engine replaces document.body when it finishes loading, which deletes our overlay.
+  // Re-attach it whenever that happens so the vault survives the load.
+  function ensureMounted(){
+    try{
+      if(root&&!root.isConnected&&document.body)document.body.appendChild(root);
+      if(launcher&&!launcher.isConnected&&document.body)document.body.appendChild(launcher);
+    }catch(e){}
+  }
 
   function rnd(n){return crypto.getRandomValues(new Uint8Array(n));}
   function b64(u){return btoa(String.fromCharCode.apply(null,u));}
@@ -72888,17 +72898,46 @@ let HVH=$rt_globals.Symbol('jsoClass');
   function pwInput(ph){return el("input",{type:"password",placeholder:ph,autocomplete:"off",spellcheck:"false",maxlength:"64",class:"bmv-in"});}
   function msg(t,bad){var m=el("div",{class:"bmv-msg"+(bad?" bad":""),text:t});return m;}
 
-  function show(node){screen.innerHTML="";screen.appendChild(node);node.appendChild(el("button",{class:"bmv-close",text:"\u2715",title:"Close",onclick:closeVault}));}
+  function show(node){screen.innerHTML="";screen.appendChild(node);node.appendChild(el("button",{class:"bmv-close",text:"\u2715",title:"Close",onclick:closeVault}));setTimeout(focusFirst,30);}
   function openVault(){
+    ensureMounted();
     if(root.classList.contains("on"))return;
     root.classList.add("on");
     if(launcher)launcher.style.display="none";
     try{document.exitPointerLock&&document.exitPointerLock();}catch(e){}
+    try{var cv=document.querySelectorAll("canvas");for(var i=0;i<cv.length;i++)cv[i].blur&&cv[i].blur();}catch(e){}
     if(!load())return show(screenCreate());
     if(!data)return show(screenUnlock());
     show(screenList());
   }
-  function closeVault(){root.classList.remove("on");if(launcher)launcher.style.display="";}
+  function stopHold(){if(reassert){clearInterval(reassert);reassert=null;}if(mo){try{mo.disconnect();}catch(e){}mo=null;}}
+  function closeVault(){dismissed=true;stopHold();root.classList.remove("on");if(launcher)launcher.style.display="";}
+  // Auto-open on launch and HOLD: the engine wipes <body> and throws up its own edit-profile
+  // screen several seconds into loading. Keep re-mounting + re-asserting the vault on top until
+  // the user actually uses it (or a safety timeout), so no matter how slow the client loads, or
+  // how long the user takes to type, the password box wins and never drops to edit-profile.
+  function launchOpen(){
+    dismissed=false;
+    openVault();
+    var t0=Date.now();
+    stopHold();
+    reassert=setInterval(function(){
+      if(dismissed||Date.now()-t0>120000){stopHold();return;}
+      ensureMounted();
+      if(!root.classList.contains("on"))root.classList.add("on");
+      if(launcher)launcher.style.display="none";
+      try{if(document.pointerLockElement)document.exitPointerLock();}catch(e){}
+      if(!root.contains(document.activeElement))focusFirst();
+    },300);
+    // Re-mount the instant the engine swaps out <body>, so there's no flash of the edit screen.
+    try{
+      mo=new MutationObserver(function(){
+        if(dismissed)return;
+        if(!root.isConnected||(launcher&&!launcher.isConnected)){ensureMounted();if(vopen())focusFirst();}
+      });
+      mo.observe(document.documentElement,{childList:true});
+    }catch(e){}
+  }
 
   function screenCreate(){
     var p1=pwInput("Create a Master Password"),p2=pwInput("Confirm it"),m=msg("");
@@ -72997,17 +73036,19 @@ let HVH=$rt_globals.Symbol('jsoClass');
     if(document.getElementById("bm-vault"))return;
     root=el("div",{id:"bm-vault"});
     screen=el("div",{class:"bmv-screen"});
-    root.appendChild(el("div",{class:"bmv-bg",onclick:closeVault}));
+    root.appendChild(el("div",{class:"bmv-bg"}));
     root.appendChild(screen);
     document.body.appendChild(root);
     root.addEventListener("keydown",function(e){e.stopPropagation();if(e.key==="Escape")closeVault();});
+    document.addEventListener("pointerlockchange",function(){if(vopen()&&document.pointerLockElement){try{document.exitPointerLock();}catch(e){}}});
+    document.addEventListener("focusin",function(e){if(vopen()&&!root.contains(e.target))focusFirst();});
     launcher=el("button",{id:"bm-vault-open",title:"Password vault \u2014 also opens with Right Ctrl",onclick:openVault});
     launcher.textContent="\uD83D\uDD12 Logins";
     document.body.appendChild(launcher);
-    setTimeout(openVault,400); // show on launch: create screen first time, unlock after
+    setTimeout(launchOpen,400); // show on launch and hold over the engine's load/profile screen
   }
   window.addEventListener("keydown",function(e){
-    if(e.code==="ControlRight"&&!e.repeat){var inField=/input|textarea/i.test((e.target&&e.target.tagName)||"");if(inField&&document.getElementById("bm-vault")&&document.getElementById("bm-vault").contains(e.target))return;e.preventDefault();openVault();}
+    if(e.code==="ControlRight"&&!e.repeat){var inField=/input|textarea/i.test((e.target&&e.target.tagName)||"");if(inField&&root&&root.contains(e.target))return;e.preventDefault();openVault();}
   },true);
   if(document.body)build();else document.addEventListener("DOMContentLoaded",build);
   window.__bmVaultOpen=openVault; // for testing
