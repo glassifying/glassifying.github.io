@@ -72736,5 +72736,52 @@ let HVH=$rt_globals.Symbol('jsoClass');
 <script>
 (function(){var CODE="bmcopen",done=false,tries=0;function reveal(){var st=document.getElementById("bm-auto-style");if(st)st.remove();}function go(){var g=document.getElementById("ec-activate");if(!g)return true;if(done)return false;var cb=g.querySelector("input[type=checkbox]"),pw=g.querySelector("input[type=password]"),bt=g.querySelector("button");if(cb&&pw&&bt){done=true;cb.checked=true;cb.dispatchEvent(new Event("change",{bubbles:true}));pw.value=CODE;pw.dispatchEvent(new Event("input",{bubbles:true}));bt.click();}return false;}var iv=setInterval(function(){tries++;if(go()){clearInterval(iv);return;}if(tries>100){clearInterval(iv);reveal();}},50);})();
 </script>
+<style id="ac-home-css">
+#ac-home{position:fixed;inset:0;z-index:2147483646;background:#101010;color:#dcdcdc;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;display:flex;align-items:center;justify-content:center;padding:28px;overflow:auto}
+#ac-home *{box-sizing:border-box}
+#ac-home .ah-card{width:min(780px,100%)}
+#ac-home .ah-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:1px solid #2a2a2a;padding-bottom:14px}
+#ac-home .ah-mark{width:36px;height:36px;background:#4aa8a0;color:#0b0b0b;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:20px}
+#ac-home h1{font-size:26px;font-weight:800;letter-spacing:1.5px;margin:0}
+#ac-home .ah-ver{font:12px Consolas,"Courier New",monospace;color:#5a5a5a;margin-left:auto}
+#ac-home .ah-intro{color:#b7b7b7;margin:16px 0 4px;line-height:1.6;font-size:14px}
+#ac-home .ah-intro b{color:#dcdcdc}
+#ac-home .ah-h{font:11px Consolas,monospace;letter-spacing:.12em;text-transform:uppercase;color:#5a5a5a;margin:18px 0 8px}
+#ac-home .ah-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+#ac-home .ah-step{border:1px solid #2a2a2a;background:#161616;padding:12px 14px}
+#ac-home .ah-step b{color:#fff;display:block;margin-bottom:4px;font-size:13px}
+#ac-home .ah-step span{color:#8c8c8c;font-size:12px;line-height:1.55}
+#ac-home .ah-key{font:11px Consolas,monospace;background:#262626;border:1px solid #3a3a3a;color:#dcdcdc;padding:1px 6px;margin:0 1px;white-space:nowrap}
+#ac-home .ah-row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-top:22px;border-top:1px solid #2a2a2a;padding-top:16px}
+#ac-home .ah-site{color:#6a6a6a;font-size:12px}
+#ac-home .ah-play{background:#4aa8a0;color:#0b0b0b;border:0;font-weight:800;font-size:16px;letter-spacing:1px;padding:12px 36px;cursor:pointer}
+#ac-home .ah-play:hover{background:#5ac0b7}
+</style>
+<script>
+(function(){
+  function build(){
+    if(document.getElementById("ac-home"))return;
+    var h=document.createElement("div");h.id="ac-home";
+    h.innerHTML='<div class="ah-card">'+
+      '<div class="ah-top"><div class="ah-mark">A</div><h1>ADMIN CLIENT</h1><div class="ah-ver">v2.3 · Eaglercraft 1.12.2</div></div>'+
+      '<div class="ah-intro">A free client for Eaglercraft 1.12.2 that plays right here in your browser — every feature unlocked, no code needed. It\'s part of <b>glassifying.github.io</b>, where you\'ll also find other versions, mods and skripts.</div>'+
+      '<div class="ah-h">How to use it</div>'+
+      '<div class="ah-steps">'+
+        '<div class="ah-step"><b>1 · Open the menu</b><span>Once you\'re in a world, press <span class="ah-key">Right Shift</span> to open the client menu.</span></div>'+
+        '<div class="ah-step"><b>2 · Toggle modules</b><span>Left-click any module in a column to turn it on or off. Active ones get a colored bar.</span></div>'+
+        '<div class="ah-step"><b>3 · Set keybinds</b><span>Click a module\'s key box, then press a key — that key toggles it in-game. Right-click the box to clear it.</span></div>'+
+        '<div class="ah-step"><b>4 · Search</b><span>Press <span class="ah-key">Ctrl</span>+<span class="ah-key">K</span> to search every module by name.</span></div>'+
+        '<div class="ah-step"><b>5 · Settings</b><span>The Settings column has theme colors, HUD size and a Reset button.</span></div>'+
+        '<div class="ah-step"><b>6 · Your HUD</b><span>Watermark, keystrokes, CPS, a combo counter and potion timers show on screen as you play.</span></div>'+
+      '</div>'+
+      '<div class="ah-row"><div class="ah-site">More at glassifying.github.io</div><button class="ah-play">PLAY ▸</button></div>'+
+    '</div>';
+    document.body.appendChild(h);
+    h.querySelector(".ah-play").addEventListener("click",function(){h.remove();});
+  }
+  if(document.body)build();else document.addEventListener("DOMContentLoaded",build);
+})();
+</script>
+
 </body>
 </html>
