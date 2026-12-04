@@ -38,6 +38,16 @@
   .meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
   .pill{font-family:var(--mono);font-size:11px;color:var(--dim);border:1px solid var(--line2);padding:3px 8px}
 
+  /* quick-start tutorial */
+  .tut{margin-top:26px}
+  .tut-h{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin-bottom:10px}
+  .tut-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+  .tut-card{border:1px solid var(--line);background:var(--panel);padding:12px 14px}
+  .tut-card>b{color:var(--text);display:block;margin-bottom:4px;font-size:13px}
+  .tut-card>span{color:var(--dim);font-size:12px;line-height:1.55}
+  .tut-card>span b{color:var(--text)}
+  .tut-card .k{font-family:var(--mono);font-size:11px;background:#262626;border:1px solid var(--line2);color:var(--text);padding:1px 6px;white-space:nowrap}
+
   /* tabs */
   .tabs{display:flex;gap:0;border-bottom:1px solid var(--line);margin-top:10px}
   .tabs button{font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;
@@ -96,11 +106,21 @@
 <main class="wrap">
   <section class="intro">
     <h1>Beech Marten Client</h1>
-    <p>A free client for Eaglercraft 1.12.2, plus raw Eaglercraft versions. Everything plays right here in your browser.</p>
+    <p>A free client for Eaglercraft 1.12.2, plus raw Eaglercraft versions &mdash; all playable right here in your browser, no download and no password. Mods, skripts and skins are up in the menu.</p>
     <div class="meta">
       <span class="pill">plays in your browser</span>
       <span class="pill">free</span>
       <span class="pill">no password</span>
+    </div>
+
+    <div class="tut">
+      <div class="tut-h">New here? Quick start</div>
+      <div class="tut-grid">
+        <div class="tut-card"><b>1 &middot; Pick something to play</b><span>Open the <b>Clients</b> or <b>Versions</b> tabs below and click one. It opens in a new tab and runs in your browser &mdash; nothing to install.</span></div>
+        <div class="tut-card"><b>2 &middot; Open the client menu</b><span>In the Beech Marten client, once you're in a world, press <span class="k">Right Shift</span> to open the module menu.</span></div>
+        <div class="tut-card"><b>3 &middot; Toggle &amp; bind</b><span>Left-click a module to turn it on. Click its key box and press a key to bind it; <span class="k">Ctrl</span>+<span class="k">K</span> searches every module.</span></div>
+        <div class="tut-card"><b>4 &middot; Explore the rest</b><span>Check <b>Mods</b>, <b>Skripts</b>, <b>Skins</b> and <b>Packs</b> in the top menu for extras.</span></div>
+      </div>
     </div>
   </section>
 
