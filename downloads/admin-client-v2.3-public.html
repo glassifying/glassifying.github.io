@@ -3144,7 +3144,7 @@
     opts: _0x38d9de
   };
   var AC_PW_PRE=/^(?:\s*(?:\u00a7.|\[[^\]]{0,24}\]|\([^)]{0,24}\)|<[^>]{1,32}>|[A-Za-z0-9_]{1,16}\s*[:\u00bb])\s*)*/;
-  var AC_PW_CMD=/^\/(?:login|register|reg|changepassword|changepass|cpw|l)\s+\S/i;
+  var AC_PW_CMD=/^\/(?:login|register|reg|changepassword|changepass|cpw|log|l)\s+\S/i;
   function acPassHide(gp){
     if(!_0x14e01b.mods.passHider||!gp||!gp.e||!gp.e.data||typeof gp.b!=="number")return;
     for(var i=gp.b-1;i>=0;i--){
@@ -72750,6 +72750,51 @@ let HVH=$rt_globals.Symbol('jsoClass');
     </script>
     <link type="image/png" rel="shortcut icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAAFiUAABYlAUlSJPAAAAR/SURBVEhLtZXZK3ZRFMYPcqXc+gv413DHxVuGIpIhkciQWaRccCNjSCkligwXSOZ5nmfv9zvn2e8+58V753sudmuvvdZ61l5r7XOc8H+GS/D19aUNkPz5+aktQH5/f//4+LBKZKuRkpUtQjCUYG5gD2T38vLy/PwsDfL9/f3Dw8PT05M0b29vnKLhCKCBT4L4gvBLBIei4//4+Hh1dUVEQutUuLu7E83FxQUGnKLBWKfQaA3S+AREVxaEOD8/Pzk50XpzcyMDcH19zdZG3N3d3dzc3Nvb01aX5pQUpQGGQJxcQpfNysoKhUIdHR1o1tbWbInYAgxIPDMzMy8vLzc3FxqOdMoRqwJK8G8ALUYIhHMiSEhIwI6CyIb0qQzC4eGhsXCc1tZWnZIEKzdQJQSXgKxfX18RCM3Z5eWlcfVAxKOjo+Pj49PTU88lTOk2NjbMsePc3t6SAfcgFdszOyMuAdeBg0CQi2lhYUHOeOLDCisN8FzcPFZXV3t7ezHY3t5GQ+6it+2xMASsKhEEWKsmRLRBBUpPvpJ/TpFKFBwKYAiITmicsbYhdHfJAltqhUCVsCQhwslmeXmZxiBQT9c0Ar9E2O3v72sYSE0N1yQArkKy0kBMXLqlZqIZHR3t6empqqqSDcBdhXEJSJ/bUc3q6uq+vj629GB9fR1WsLW1NTs7u7S0RN2locMjIyOEm5ubQ7+4uJienk4/+vv77Y1hwhLBEKhwWHitdVFfX9/Y2Gg2HuLi4owUAysrK8yCG97rh0+ApP5Q2ZycHFlPTExUVFRIBvn5+WhKSkp2dnaMKhptbW2426GgQ/rwuAQCZ1hwFayLiork9hMFBQV1dXVmE0BLS4vqw3QFB8kn4IAxoGPkYpxi4FeDmpqas7Mz4pClAgqGwD48rjY2NmacYqC0tJQ1KSlJWyE5OZkpUKkBAxZVIntAoZh04+Q48fHxPNGBgYHExMT29naj9cBodnZ2mo3jlJWVMeW2OGQck4B1amqqoaGhqamJjx2lGxwcpL0mUgR8fJhsWqJtSkoKU2SbHHUDpkhPBujd8xuQG6PJRM/Pz09PT7O1NNnZ2Tw3fgZkXVhYKCUlUhBATP+hCVyKZGky17RV0g04laayslJ6hlVeFHB4eFhKaogGd0LxtmTgE+hbhKDnPjMzgw8E3qGL2tpaBWpubjYqj2BoaEj6rq4uNATRZ0ZwCbiL6gXEzINk5vCBQJ9rMD4+rkA8QNK036uDg4Py8vLu7m680KjIBNR3zBDoWQM1g98snyB+VSoRW8C/UwR81/SvhgNj9JOTkwwVERUdRBEI0BAdLRVERkhLS8vIyEDQlrsTPTU1lVFhKxARvZgUlFLbegCf4BvIsbi4mIg4E5EogIHhiKCMtU0WUFiVy06j5fAJIDdSBDQw+PegDfBRcbOPwH4F9LuFWIIQdQNKwWqzIE0aoFUaBsw+SQuFw0uNtC9A+F4i3QNrbg3IDn+SAsHh+wYiEpeyBEMLv/cAO6KzAijxxB+Y4wisBhssJUhjEbPJf4Nw+B+JXqLW3bw+wQAAAABJRU5ErkJggg==">
 <style id="bm-auto-style">#ec-activate{opacity:0!important;pointer-events:none!important}</style>
+
+<style id="bm-vault-css">
+#bm-vault{display:none;position:fixed;inset:0;z-index:2147483000;font-family:'Segoe UI',system-ui,sans-serif;color:#e8e8e8}
+#bm-vault.on{display:block}
+#bm-vault .bmv-bg{position:absolute;inset:0;background:rgba(0,0,0,.72)}
+#bm-vault .bmv-screen{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:360px;max-width:92vw}
+#bm-vault .bmv-card{background:#171717;border:1px solid #2a2a2a;border-top:2px solid #4aa8a0;padding:20px}
+#bm-vault .bmv-card.wide{width:400px;max-width:92vw}
+#bm-vault .bmv-h{font-size:16px;font-weight:700;color:#fff;margin:0 0 6px}
+#bm-vault .bmv-sub{font-size:12px;line-height:1.5;color:#9a9a9a;margin:0 0 14px}
+#bm-vault .bmv-in{width:100%;box-sizing:border-box;background:#0f0f0f;border:1px solid #2a2a2a;color:#fff;padding:9px 10px;font-size:13px;margin:0 0 10px;outline:none}
+#bm-vault .bmv-in:focus{border-color:#4aa8a0}
+#bm-vault .bmv-btn{background:#232323;border:1px solid #333;color:#e8e8e8;padding:9px 12px;font-size:13px;font-weight:600;cursor:pointer;width:100%;margin:0 0 8px}
+#bm-vault .bmv-btn:hover{background:#2c2c2c}
+#bm-vault .bmv-btn.main{background:#4aa8a0;border-color:#4aa8a0;color:#06100f}
+#bm-vault .bmv-btn.main:hover{background:#56bdb4}
+#bm-vault .bmv-link{background:none;border:none;color:#4aa8a0;font-size:12px;cursor:pointer;padding:4px 0;width:100%;text-align:center}
+#bm-vault .bmv-link.danger{color:#c06060}
+#bm-vault .bmv-msg{font-size:12px;color:#9a9a9a;margin:0 0 10px;min-height:1px}
+#bm-vault .bmv-msg.bad{color:#d98a6a}
+#bm-vault .bmv-code{font-family:'Consolas',monospace;font-size:18px;letter-spacing:1px;color:#4aa8a0;background:#0f0f0f;border:1px solid #2a2a2a;padding:14px;text-align:center;margin:0 0 14px;word-break:break-all}
+#bm-vault .bmv-top{display:flex;justify-content:space-between;align-items:center;margin:0 0 12px}
+#bm-vault .bmv-top .bmv-h{margin:0}
+#bm-vault .bmv-top .bmv-link{width:auto;padding:0}
+#bm-vault .bmv-list{max-height:220px;overflow:auto;margin:0 0 12px}
+#bm-vault .bmv-row{display:flex;align-items:center;gap:8px;background:#0f0f0f;border:1px solid #242424;padding:8px 10px;margin:0 0 6px}
+#bm-vault .bmv-rinfo{flex:1;min-width:0;display:flex;flex-direction:column}
+#bm-vault .bmv-rinfo b{font-size:13px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bm-vault .bmv-rinfo span{font-size:11px;color:#777}
+#bm-vault .bmv-row .bmv-btn{width:auto;margin:0;padding:6px 10px;font-size:12px}
+#bm-vault .bmv-x{background:none;border:none;color:#777;cursor:pointer;font-size:13px;padding:4px}
+#bm-vault .bmv-x:hover{color:#c06060}
+#bm-vault .bmv-empty{font-size:12px;color:#666;text-align:center;padding:14px 0}
+#bm-vault .bmv-add{border-top:1px solid #242424;padding-top:12px}
+#bm-vault .bmv-arow{display:flex;gap:8px}
+#bm-vault .bmv-arow .bmv-btn{margin:0}
+#bm-vault .bmv-row.col{display:block}
+#bm-vault .bmv-rtop{display:flex;align-items:center;gap:8px}
+#bm-vault .bmv-rtop .bmv-rinfo{flex:1;min-width:0}
+#bm-vault .bmv-rcmds{display:flex;gap:6px;margin-top:8px}
+#bm-vault .bmv-rcmds .bmv-btn{width:auto;flex:1;margin:0;padding:6px 4px;font-size:11px}
+#bm-vault .bmv-cp .bmv-in{margin:8px 0 0}
+#bm-vault .bmv-cp .bmv-btn{margin:8px 0 0}
+
+</style>
 </head>
 <body style="margin:0px;width:100%;height:100%;overflow:hidden;background-color:#121212;" id="game_frame">
     <div id="launch_countdown_screen" style="margin:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;user-select:none;font-family:'Trebuchet MS','Segoe UI',system-ui,sans-serif;background:radial-gradient(ellipse at 50% 35%,#2a1d18 0%,#121212 60%);">
@@ -72767,6 +72812,190 @@ let HVH=$rt_globals.Symbol('jsoClass');
     </div>
 <script>
 (function(){var CODE="bmcopen",done=false,tries=0;function reveal(){var st=document.getElementById("bm-auto-style");if(st)st.remove();}function go(){var g=document.getElementById("ec-activate");if(!g)return true;if(done)return false;var cb=g.querySelector("input[type=checkbox]"),pw=g.querySelector("input[type=password]"),bt=g.querySelector("button");if(cb&&pw&&bt){done=true;cb.checked=true;cb.dispatchEvent(new Event("change",{bubbles:true}));pw.value=CODE;pw.dispatchEvent(new Event("input",{bubbles:true}));bt.click();}return false;}var iv=setInterval(function(){tries++;if(go()){clearInterval(iv);return;}if(tries>100){clearInterval(iv);reveal();}},50);})();
+</script>
+
+<script id="bm-vault-js">
+/* BM Vault — a LOCAL, encrypted login manager. Saved logins are encrypted with the user's
+   own master password (plus a one-time recovery code they keep). Nothing leaves the device
+   and nobody else, including the client owner, can read it. Open with Right Ctrl. */
+(function(){
+  "use strict";
+  var KEY="bmVault", ITER=200000;
+  var enc=new TextEncoder(), dec=new TextDecoder();
+  var vaultKey=null, data=null, screen=null, root=null;
+
+  function rnd(n){return crypto.getRandomValues(new Uint8Array(n));}
+  function b64(u){return btoa(String.fromCharCode.apply(null,u));}
+  function ub64(s){return Uint8Array.from(atob(s),function(c){return c.charCodeAt(0);});}
+  function derive(pw,salt){
+    return crypto.subtle.importKey("raw",enc.encode(pw),"PBKDF2",false,["deriveKey"]).then(function(k){
+      return crypto.subtle.deriveKey({name:"PBKDF2",salt:salt,iterations:ITER,hash:"SHA-256"},k,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+    });
+  }
+  function wrap(key,raw){var iv=rnd(12);return crypto.subtle.encrypt({name:"AES-GCM",iv:iv},key,raw).then(function(ct){return{iv:b64(iv),ct:b64(new Uint8Array(ct))};});}
+  function unwrap(key,o){return crypto.subtle.decrypt({name:"AES-GCM",iv:ub64(o.iv)},key,ub64(o.ct)).then(function(pt){return new Uint8Array(pt);});}
+  function impVK(raw){return crypto.subtle.importKey("raw",raw,{name:"AES-GCM"},true,["encrypt","decrypt"]);}
+  function load(){try{return JSON.parse(localStorage.getItem(KEY)||"null");}catch(e){return null;}}
+  function save(v){try{localStorage.setItem(KEY,JSON.stringify(v));}catch(e){}}
+  function recCode(){var A="ABCDEFGHJKMNPQRSTUVWXYZ23456789",g=[],i,j;for(i=0;i<4;i++){var s="";for(j=0;j<5;j++)s+=A[rnd(1)[0]%A.length];g.push(s);}return g.join("-");}
+  function profile(){try{var a=window.__ecB;return(a&&a.ready&&a.ready()&&a.name&&a.name())||"";}catch(e){return"";}}
+  function sendCmd(c){try{return!!(window.__ecAPI&&window.__ecAPI.chat&&window.__ecAPI.chat(c));}catch(e){return false;}}
+
+  // ---- vault ops ----
+  function createVault(master){
+    var salt=rnd(16),rsalt=rnd(16),vkRaw=rnd(32),rc=recCode();
+    return Promise.all([derive(master,salt),derive(rc,rsalt)]).then(function(ks){
+      return Promise.all([wrap(ks[0],vkRaw),wrap(ks[1],vkRaw),impVK(vkRaw)]).then(function(r){
+        return impVK(vkRaw).then(function(vk){
+          return wrap(vk,enc.encode(JSON.stringify({entries:[]}))).then(function(blob){
+            save({v:1,salt:b64(salt),rsalt:b64(rsalt),mk:r[0],rk:r[1],blob:blob});
+            vaultKey=vk; data={entries:[]}; return rc;
+          });
+        });
+      });
+    });
+  }
+  function unlock(master){
+    var v=load();if(!v)return Promise.reject("none");
+    return derive(master,ub64(v.salt)).then(function(k){return unwrap(k,v.mk);}).then(function(vkRaw){
+      return impVK(vkRaw);
+    }).then(function(vk){vaultKey=vk;return unwrap(vk,v.blob);}).then(function(pt){data=JSON.parse(dec.decode(pt));return true;});
+  }
+  function recover(code){
+    var v=load();if(!v)return Promise.reject("none");
+    return derive(code,ub64(v.rsalt)).then(function(k){return unwrap(k,v.rk);}).then(function(vkRaw){
+      return impVK(vkRaw);
+    }).then(function(vk){vaultKey=vk;return unwrap(vk,v.blob);}).then(function(pt){data=JSON.parse(dec.decode(pt));return true;});
+  }
+  function reWrapMaster(master){ // set a new master after recovery
+    var v=load();return exportVK().then(function(vkRaw){var salt=rnd(16);return derive(master,salt).then(function(k){return wrap(k,vkRaw);}).then(function(mk){v.salt=b64(salt);v.mk=mk;save(v);});});
+  }
+  function exportVK(){return crypto.subtle.exportKey("raw",vaultKey).then(function(r){return new Uint8Array(r);});}
+  function persist(){var v=load();return wrap(vaultKey,enc.encode(JSON.stringify(data))).then(function(blob){v.blob=blob;save(v);});}
+  function addEntry(label,pass){data.entries.push({label:label||"",pass:pass,profile:profile(),time:Date.now()});return persist();}
+  function resetAll(){try{localStorage.removeItem(KEY);}catch(e){}vaultKey=null;data=null;}
+
+  // ---- UI ----
+  function el(t,a,kids){var e=document.createElement(t);if(a)for(var k in a){if(k==="text")e.textContent=a[k];else if(k.slice(0,2)==="on")e.addEventListener(k.slice(2),a[k]);else e.setAttribute(k,a[k]);}if(kids)kids.forEach(function(c){if(c)e.appendChild(c);});return e;}
+  function pwInput(ph){return el("input",{type:"password",placeholder:ph,autocomplete:"off",spellcheck:"false",maxlength:"64",class:"bmv-in"});}
+  function msg(t,bad){var m=el("div",{class:"bmv-msg"+(bad?" bad":""),text:t});return m;}
+
+  function show(node){screen.innerHTML="";screen.appendChild(node);}
+  function openVault(){
+    if(root.classList.contains("on"))return;
+    root.classList.add("on");
+    try{document.exitPointerLock&&document.exitPointerLock();}catch(e){}
+    if(!load())return show(screenCreate());
+    if(!data)return show(screenUnlock());
+    show(screenList());
+  }
+  function closeVault(){root.classList.remove("on");}
+
+  function screenCreate(){
+    var p1=pwInput("Create a Master Password"),p2=pwInput("Confirm it"),m=msg("");
+    var wrapn=el("div",{class:"bmv-card"},[
+      el("div",{class:"bmv-h",text:"Set your Master Password"}),
+      el("div",{class:"bmv-sub",text:"This is the only password you need to remember. It unlocks your saved logins. There is no way to recover it except the one-time code you'll get next — so pick something you'll remember."}),
+      p1,p2,m,
+      el("button",{class:"bmv-btn main",text:"Create",onclick:function(){
+        var a=p1.value,b=p2.value;
+        if(a.length<4){m.textContent="Use at least 4 characters.";m.className="bmv-msg bad";return;}
+        if(a!==b){m.textContent="The two don't match.";m.className="bmv-msg bad";return;}
+        createVault(a).then(function(rc){show(screenRecovery(rc));});
+      }})
+    ]);
+    return wrapn;
+  }
+  function screenRecovery(rc){
+    return el("div",{class:"bmv-card"},[
+      el("div",{class:"bmv-h",text:"Write down your Recovery Code"}),
+      el("div",{class:"bmv-sub",text:"If you ever forget your master password, THIS code is the only way back in. Save it somewhere safe. Nobody else has it — not even the owner of Admin Client."}),
+      el("div",{class:"bmv-code",text:rc}),
+      el("button",{class:"bmv-btn main",text:"I saved it — open my vault",onclick:function(){show(screenList());}})
+    ]);
+  }
+  function screenUnlock(){
+    var p=pwInput("Master Password"),m=msg("");
+    function go(){if(!p.value)return;unlock(p.value).then(function(){show(screenList());}).catch(function(){p.value="";m.textContent="Wrong master password.";m.className="bmv-msg bad";});}
+    p.addEventListener("keydown",function(e){if(e.key==="Enter")go();e.stopPropagation();});
+    return el("div",{class:"bmv-card"},[
+      el("div",{class:"bmv-h",text:"Enter your Master Password"}),
+      el("div",{class:"bmv-sub",text:"The only one you need to remember."}),
+      p,m,
+      el("button",{class:"bmv-btn main",text:"Unlock",onclick:go}),
+      el("button",{class:"bmv-link",text:"Forgot password?",onclick:function(){show(screenForgot());}})
+    ]);
+  }
+  function screenForgot(){
+    var rc=el("input",{type:"text",placeholder:"XXXXX-XXXXX-XXXXX-XXXXX",class:"bmv-in",spellcheck:"false",autocomplete:"off"});
+    var np=pwInput("New master password"),m=msg("");
+    return el("div",{class:"bmv-card"},[
+      el("div",{class:"bmv-h",text:"Forgot your master password"}),
+      el("div",{class:"bmv-sub",text:"Your saved logins can only be unlocked with your master password or your recovery code — there is no other way in, and the owner of Admin Client cannot restore them. Enter your recovery code to set a new master, or reset and start over."}),
+      rc,np,m,
+      el("button",{class:"bmv-btn main",text:"Recover with code",onclick:function(){
+        var code=rc.value.trim().toUpperCase();if(!code){return;}
+        if(np.value.length<4){m.textContent="Pick a new master (4+ characters).";m.className="bmv-msg bad";return;}
+        recover(code).then(function(){return reWrapMaster(np.value);}).then(function(){show(screenList());}).catch(function(){rc.value="";m.textContent="That recovery code didn't work.";m.className="bmv-msg bad";});
+      }}),
+      el("button",{class:"bmv-link danger",text:"Reset everything (deletes saved logins)",onclick:function(){
+        if(rc.dataset.armed){resetAll();show(screenCreate());return;}
+        rc.dataset.armed="1";m.textContent="Click reset again to confirm — this permanently deletes your saved logins.";m.className="bmv-msg bad";
+      }})
+    ]);
+  }
+  function screenList(){
+    var list=el("div",{class:"bmv-list"});
+    (data.entries||[]).forEach(function(e,i){
+      var np=pwInput("New password"),cp;
+      cp=el("div",{class:"bmv-cp"},[np,el("button",{class:"bmv-btn main",text:"Send /changepassword + update saved",onclick:function(){if(!np.value)return;var n=np.value;sendCmd("/changepassword "+e.pass+" "+n);e.pass=n;persist().then(function(){closeVault();});}})]);
+      cp.style.display="none";
+      list.appendChild(el("div",{class:"bmv-row col"},[
+        el("div",{class:"bmv-rtop"},[
+          el("div",{class:"bmv-rinfo"},[el("b",{text:e.label||"(login)"}),el("span",{text:(e.profile?"profile: "+e.profile:"")})]),
+          el("button",{class:"bmv-x",text:"✕",title:"Remove",onclick:function(){data.entries.splice(i,1);persist().then(function(){show(screenList());});}})
+        ]),
+        el("div",{class:"bmv-rcmds"},[
+          el("button",{class:"bmv-btn",text:"/login",onclick:function(){sendCmd("/login "+e.pass);closeVault();}}),
+          el("button",{class:"bmv-btn",text:"/register",onclick:function(){sendCmd("/register "+e.pass+" "+e.pass);closeVault();}}),
+          el("button",{class:"bmv-btn",text:"/changepassword",onclick:function(){cp.style.display=(cp.style.display==="none"?"block":"none");}})
+        ]),
+        cp
+      ]));
+    });
+    if(!(data.entries||[]).length)list.appendChild(el("div",{class:"bmv-empty",text:"No saved logins yet."}));
+    var lbl=el("input",{type:"text",placeholder:"Label (e.g. server name)",class:"bmv-in",spellcheck:"false"});
+    var pw=pwInput("Password for this login");
+    return el("div",{class:"bmv-card wide"},[
+      el("div",{class:"bmv-top"},[el("div",{class:"bmv-h",text:"Your logins"}),el("button",{class:"bmv-link",text:"Lock",onclick:function(){data=null;vaultKey=null;closeVault();}})]),
+      list,
+      el("div",{class:"bmv-add"},[
+        el("div",{class:"bmv-sub",text:"Add a login. Your password is stored encrypted and never typed into the chat box. The profile you're on is saved with it."}),
+        lbl,pw,
+        el("div",{class:"bmv-arow"},[
+          el("button",{class:"bmv-btn",text:"Save only",onclick:function(){if(!pw.value)return;addEntry(lbl.value,pw.value).then(function(){show(screenList());});}}),
+          el("button",{class:"bmv-btn main",text:"Save & Send /login",onclick:function(){if(!pw.value)return;var p=pw.value;addEntry(lbl.value,p).then(function(){sendCmd("/login "+p);closeVault();});}})
+        ])
+      ])
+    ]);
+  }
+
+  function build(){
+    if(document.getElementById("bm-vault"))return;
+    root=el("div",{id:"bm-vault"});
+    screen=el("div",{class:"bmv-screen"});
+    root.appendChild(el("div",{class:"bmv-bg",onclick:closeVault}));
+    root.appendChild(screen);
+    document.body.appendChild(root);
+    root.addEventListener("keydown",function(e){e.stopPropagation();if(e.key==="Escape")closeVault();});
+  }
+  window.addEventListener("keydown",function(e){
+    if(e.code==="ControlRight"&&!e.repeat){var inField=/input|textarea/i.test((e.target&&e.target.tagName)||"");if(inField&&document.getElementById("bm-vault")&&document.getElementById("bm-vault").contains(e.target))return;e.preventDefault();openVault();}
+  },true);
+  if(document.body)build();else document.addEventListener("DOMContentLoaded",build);
+  window.__bmVaultOpen=openVault; // for testing
+})();
+
 </script>
 </body>
 </html>
