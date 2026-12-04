@@ -68271,6 +68271,8 @@ let HVH=$rt_globals.Symbol('jsoClass');
 #bm-vault .bmv-rcmds .bmv-btn{width:auto;flex:1;margin:0;padding:6px 4px;font-size:11px}
 #bm-vault .bmv-cp .bmv-in{margin:8px 0 0}
 #bm-vault .bmv-cp .bmv-btn{margin:8px 0 0}
+#bm-vault .bmv-cprow{display:flex;gap:6px;margin-top:8px}
+#bm-vault .bmv-cprow .bmv-btn{width:auto;flex:1;margin:0}
 
 </style>
 </head>
@@ -68463,7 +68465,11 @@ let HVH=$rt_globals.Symbol('jsoClass');
     var list=el("div",{class:"bmv-list"});
     (data.entries||[]).forEach(function(e,i){
       var np=pwInput("New password"),cp;
-      cp=el("div",{class:"bmv-cp"},[np,el("button",{class:"bmv-btn main",text:"Send /changepassword + update saved",onclick:function(){if(!np.value)return;var n=np.value;sendCmd("/changepassword "+e.pass+" "+n);e.pass=n;persist().then(function(){closeVault();});}})]);
+      function chpw(cmd){if(!np.value)return;var n=np.value;sendCmd(cmd+" "+e.pass+" "+n);e.pass=n;persist().then(function(){closeVault();});}
+      cp=el("div",{class:"bmv-cp"},[np,el("div",{class:"bmv-cprow"},[
+        el("button",{class:"bmv-btn",text:"/changepass",onclick:function(){chpw("/changepass");}}),
+        el("button",{class:"bmv-btn main",text:"/changepassword",onclick:function(){chpw("/changepassword");}})
+      ])]);
       cp.style.display="none";
       list.appendChild(el("div",{class:"bmv-row col"},[
         el("div",{class:"bmv-rtop"},[
