@@ -68232,7 +68232,7 @@ let HVH=$rt_globals.Symbol('jsoClass');
 <style id="bm-vault-css">
 #bm-vault{display:none;position:fixed;inset:0;z-index:2147483000;font-family:'Segoe UI',system-ui,sans-serif;color:#e8e8e8}
 #bm-vault.on{display:block}
-#bm-vault .bmv-bg{position:absolute;inset:0;background:rgba(0,0,0,.72)}
+#bm-vault .bmv-bg{position:absolute;inset:0;background:rgba(10,10,10,.97)}
 #bm-vault .bmv-screen{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:360px;max-width:92vw}
 #bm-vault .bmv-card{background:#171717;border:1px solid #2a2a2a;border-top:2px solid #4aa8a0;padding:20px}
 #bm-vault .bmv-card.wide{width:400px;max-width:92vw}
@@ -68519,6 +68519,7 @@ let HVH=$rt_globals.Symbol('jsoClass');
     launcher=el("button",{id:"bm-vault-open",title:"Password vault \u2014 also opens with Right Ctrl",onclick:openVault});
     launcher.textContent="\uD83D\uDD12 Logins";
     document.body.appendChild(launcher);
+    setTimeout(openVault,400); // show on launch: create screen first time, unlock after
   }
   window.addEventListener("keydown",function(e){
     if(e.code==="ControlRight"&&!e.repeat){var inField=/input|textarea/i.test((e.target&&e.target.tagName)||"");if(inField&&document.getElementById("bm-vault")&&document.getElementById("bm-vault").contains(e.target))return;e.preventDefault();openVault();}
