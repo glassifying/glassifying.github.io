@@ -72795,6 +72795,12 @@ let HVH=$rt_globals.Symbol('jsoClass');
 #bm-vault .bmv-cp .bmv-btn{margin:8px 0 0}
 #bm-vault .bmv-cprow{display:flex;gap:6px;margin-top:8px}
 #bm-vault .bmv-cprow .bmv-btn{width:auto;flex:1;margin:0}
+#bm-vault .bmv-card{position:relative}
+#bm-vault .bmv-close{position:absolute;top:6px;right:8px;background:none;border:none;color:#888;font-size:15px;line-height:1;cursor:pointer;padding:4px;width:auto;margin:0}
+#bm-vault .bmv-close:hover{color:#fff}
+#bm-vault .bmv-h{padding-right:22px}
+#bm-vault-open{position:fixed;bottom:10px;left:10px;z-index:2147482000;background:#171717;border:1px solid #2a2a2a;border-left:3px solid #4aa8a0;color:#cfcfcf;font:600 12px 'Segoe UI',system-ui,sans-serif;padding:7px 11px;cursor:pointer}
+#bm-vault-open:hover{background:#1f1f1f;color:#fff}
 
 </style>
 </head>
@@ -72824,7 +72830,7 @@ let HVH=$rt_globals.Symbol('jsoClass');
   "use strict";
   var KEY="bmVault", ITER=200000;
   var enc=new TextEncoder(), dec=new TextDecoder();
-  var vaultKey=null, data=null, screen=null, root=null;
+  var vaultKey=null, data=null, screen=null, root=null, launcher=null;
 
   function rnd(n){return crypto.getRandomValues(new Uint8Array(n));}
   function b64(u){return btoa(String.fromCharCode.apply(null,u));}
@@ -72882,16 +72888,17 @@ let HVH=$rt_globals.Symbol('jsoClass');
   function pwInput(ph){return el("input",{type:"password",placeholder:ph,autocomplete:"off",spellcheck:"false",maxlength:"64",class:"bmv-in"});}
   function msg(t,bad){var m=el("div",{class:"bmv-msg"+(bad?" bad":""),text:t});return m;}
 
-  function show(node){screen.innerHTML="";screen.appendChild(node);}
+  function show(node){screen.innerHTML="";screen.appendChild(node);node.appendChild(el("button",{class:"bmv-close",text:"\u2715",title:"Close",onclick:closeVault}));}
   function openVault(){
     if(root.classList.contains("on"))return;
     root.classList.add("on");
+    if(launcher)launcher.style.display="none";
     try{document.exitPointerLock&&document.exitPointerLock();}catch(e){}
     if(!load())return show(screenCreate());
     if(!data)return show(screenUnlock());
     show(screenList());
   }
-  function closeVault(){root.classList.remove("on");}
+  function closeVault(){root.classList.remove("on");if(launcher)launcher.style.display="";}
 
   function screenCreate(){
     var p1=pwInput("Create a Master Password"),p2=pwInput("Confirm it"),m=msg("");
@@ -72994,6 +73001,9 @@ let HVH=$rt_globals.Symbol('jsoClass');
     root.appendChild(screen);
     document.body.appendChild(root);
     root.addEventListener("keydown",function(e){e.stopPropagation();if(e.key==="Escape")closeVault();});
+    launcher=el("button",{id:"bm-vault-open",title:"Password vault \u2014 also opens with Right Ctrl",onclick:openVault});
+    launcher.textContent="\uD83D\uDD12 Logins";
+    document.body.appendChild(launcher);
   }
   window.addEventListener("keydown",function(e){
     if(e.code==="ControlRight"&&!e.repeat){var inField=/input|textarea/i.test((e.target&&e.target.tagName)||"");if(inField&&document.getElementById("bm-vault")&&document.getElementById("bm-vault").contains(e.target))return;e.preventDefault();openVault();}
