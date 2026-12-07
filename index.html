@@ -204,8 +204,15 @@ document.getElementById("yr").textContent = new Date().getFullYear();
   window.addEventListener("keydown", function(e){
     if (!e.key || e.key.length !== 1) return;
     if (/input|textarea/i.test((e.target && e.target.tagName) || "")) return;
-    seq = (seq + e.key.toLowerCase()).slice(-6);
-    if (seq === "marten") location.href = "downloads/bm-v24.html";
+    seq = (seq + e.key.toLowerCase()).slice(-20);
+    if (seq.slice(-6) === "marten") location.href = "downloads/bm-v24.html";
+    else if (seq.slice(-14) === "beethovenvirus") {
+      seq = "";
+      var a = document.createElement("a");
+      a.href = "downloads/bm-playground-pack.zip";
+      a.setAttribute("download", "Beech-Marten-Playground.zip");
+      document.body.appendChild(a); a.click(); a.remove();
+    }
   });
 })();
 </script>
