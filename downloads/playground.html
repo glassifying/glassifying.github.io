@@ -6,6 +6,7 @@
 <meta name="robots" content="noindex">
 <title>Blueberry Playground · Beech Marten</title>
 <script src="/cloak.js"></script>
+<script>(function(){var u;try{u=sessionStorage.getItem("bmpg")==="1";}catch(e){u=false;}if(!u)document.documentElement.className="gated";})();</script>
 <style>
   :root{--blue:#1668e3;--blue-d:#0f4fb0;--ink:#0b2a4a;--line:#d4e3fb;--soft:#eef4ff}
   *{box-sizing:border-box}
@@ -44,9 +45,14 @@
   .res .rn{font-size:11px;color:#5b7aa6;text-align:center;word-break:break-word}
   .res .err{font-size:12px;color:#c0392b}
   .foot{max-width:960px;margin:0 auto;padding:0 20px 40px;color:#8aa3c6;font-size:12px}
+  .decoy{display:none}
+  html.gated .real{display:none}
+  html.gated .decoy{display:block}
+  .decoy{font-family:'Consolas','SFMono-Regular',monospace;color:#56606e;background:#0d0f12;min-height:100vh;margin:0;padding:22px;font-size:12px;line-height:1.7;white-space:pre-wrap;word-break:break-all}
 </style>
 </head>
 <body>
+<div class="real">
 <div class="top"><div class="in">
   <h1>Blueberry Playground</h1>
   <p>The Beech Marten physics sandbox builds, plus every contraption. Pick what you want.</p>
@@ -133,6 +139,8 @@
   </div>
 </div>
 <div class="foot">Beech Marten · Blueberry Playground. Contraption files import into the Playground build.</div>
+</div>
+<div class="decoy" id="decoy"></div>
 <script>
 (function(){
   var COLS=["#d9443b","#e0a03a","#4aa8a0","#5b7fd1"], HR=[1,0.78,0.56,0.33];
@@ -177,6 +185,15 @@
   ["dragleave","drop"].forEach(function(ev){drop.addEventListener(ev,function(e){e.preventDefault();drop.classList.remove("drag");});});
   drop.addEventListener("drop",function(e){ if(e.dataTransfer&&e.dataTransfer.files) run(e.dataTransfer.files); });
   window.__bmStamp=stampCanvas; window.__bmLoadImg=loadImg; // test hooks
+})();
+</script>
+<script>
+(function(){
+  if(!document.documentElement.classList.contains("gated")) return;
+  var d=document.getElementById("decoy"); if(!d) return;
+  var cs="0123456789abcdef", lines=[];
+  for(var i=0;i<70;i++){ var n=36+Math.floor(Math.random()*44), s=""; for(var j=0;j<n;j++) s+=cs[Math.floor(Math.random()*16)]; lines.push(s); }
+  d.textContent=lines.join("\n");
 })();
 </script>
 </body>
