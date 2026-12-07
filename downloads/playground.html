@@ -14,7 +14,7 @@
   .top h1{margin:0;font-size:24px;letter-spacing:.2px}
   .top p{margin:6px 0 0;color:#dce9ff;font-size:14px}
   .wrap{max-width:960px;margin:0 auto;padding:22px 20px 60px}
-  .allrow{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:0 0 26px}
+  .allrow{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:0 0 20px}
   .allrow .t{font-weight:600;font-size:14px}
   .allrow .s{font-size:12px;color:#5b7aa6}
   h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:#5b7aa6;margin:26px 0 12px}
@@ -27,11 +27,21 @@
   .thumb.none::after{content:"Beech Marten"}
   .bname{font-weight:600;font-size:14px}
   .brow{display:flex;flex-wrap:wrap;gap:8px}
-  .btn{display:inline-block;background:var(--blue);color:#fff;text-decoration:none;font-weight:600;font-size:13px;padding:9px 13px;border-radius:8px;border:1px solid var(--blue);white-space:nowrap}
+  .btn{display:inline-block;background:var(--blue);color:#fff;text-decoration:none;font-weight:600;font-size:13px;padding:9px 13px;border-radius:8px;border:1px solid var(--blue);white-space:nowrap;cursor:pointer}
   .btn:hover{background:var(--blue-d);border-color:var(--blue-d)}
   .btn.ghost{background:#fff;color:var(--blue)}
   .btn.ghost:hover{background:var(--soft)}
   .btn.sm{font-size:12px;padding:7px 10px}
+  .tool{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;margin:0 0 20px}
+  .tool .th{font-weight:700;font-size:16px}
+  .tool .ts{font-size:13px;color:#5b7aa6;margin:4px 0 12px}
+  .drop{display:flex;align-items:center;justify-content:center;text-align:center;min-height:84px;border:2px dashed #b9d2fb;border-radius:10px;color:#5b7aa6;font-size:13px;cursor:pointer;background:var(--soft);padding:10px}
+  .drop.drag{background:#e2edff;border-color:var(--blue)}
+  .results{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));margin-top:14px}
+  .res{border:1px solid var(--line);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px;align-items:center}
+  .res img{width:96px;height:96px;object-fit:contain;background:#0e1116;border-radius:6px}
+  .res .rn{font-size:11px;color:#5b7aa6;text-align:center;word-break:break-word}
+  .res .err{font-size:12px;color:#c0392b}
   .foot{max-width:960px;margin:0 auto;padding:0 20px 40px;color:#8aa3c6;font-size:12px}
 </style>
 </head>
@@ -45,6 +55,13 @@
   <div class="allrow">
     <div><div class="t">Everything in one file</div><div class="s">Both game builds + all contraptions (.zip)</div></div>
     <a class="btn" href="bm-playground-pack.zip" download="Beech-Marten-Playground.zip">⬇ Download all</a>
+  </div>
+
+  <div class="tool">
+    <div class="th">Logo Stamper</div>
+    <div class="ts">Drop in a contraption file and it stamps your Beech Marten mark onto its thumbnail — then download the branded file back.</div>
+    <label class="drop" id="drop"><input type="file" id="pick" accept=".json" multiple hidden><span>Choose contraption file(s) — or drag them here</span></label>
+    <div class="results" id="results"></div>
   </div>
 
   <h2>Games</h2>
@@ -115,5 +132,51 @@
   </div>
 </div>
 <div class="foot">Beech Marten · Blueberry Playground. Contraption files import into the Playground build.</div>
+<script>
+(function(){
+  var COLS=["#d9443b","#e0a03a","#4aa8a0","#5b7fd1"], HR=[1,0.78,0.56,0.33];
+  var pick=document.getElementById("pick"), drop=document.getElementById("drop"), out=document.getElementById("results");
+  function roundRect(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();}
+  function stampCanvas(img){
+    var cv=document.createElement("canvas");cv.width=img.width;cv.height=img.height;
+    var c=cv.getContext("2d");c.drawImage(img,0,0);
+    var H=Math.max(12,img.height*0.24);
+    var bw=H/5.2, gap=bw*0.75, markW=4*bw+3*gap;
+    var pad=Math.max(4,img.height*0.05);
+    var x=img.width-markW-pad, y=img.height-H-pad, base=y+H;
+    c.save();
+    roundRect(c,x-bw*0.7,y-bw*0.5,markW+bw*1.4,H+bw,Math.max(2,bw*0.6));
+    c.fillStyle="rgba(12,14,20,0.55)";c.fill();
+    for(var i=0;i<4;i++){var bh=H*HR[i];c.fillStyle=COLS[i];c.fillRect(x+i*(bw+gap),base-bh,bw,bh);}
+    c.restore();
+    return cv;
+  }
+  function loadImg(src){return new Promise(function(res,rej){var im=new Image();im.onload=function(){res(im);};im.onerror=rej;im.src=src;});}
+  function card(){var d=document.createElement("div");d.className="res";out.appendChild(d);return d;}
+  async function handle(file){
+    var d=card();
+    try{
+      var data=JSON.parse(await file.text());
+      if(!data.thumb||typeof data.thumb!=="string"||data.thumb.indexOf("data:image")!==0){
+        d.innerHTML='<div class="rn">'+file.name+'</div><div class="err">No thumbnail to stamp</div>';return;
+      }
+      var img=await loadImg(data.thumb);
+      var cv=stampCanvas(img);
+      data.thumb=cv.toDataURL("image/png");
+      var url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:"application/json"}));
+      var pv=document.createElement("img");pv.src=cv.toDataURL("image/png");
+      var a=document.createElement("a");a.className="btn sm";a.textContent="⬇ Download";a.href=url;a.download=file.name;
+      var nm=document.createElement("div");nm.className="rn";nm.textContent=file.name;
+      d.appendChild(pv);d.appendChild(nm);d.appendChild(a);
+    }catch(e){ d.innerHTML='<div class="rn">'+(file&&file.name||"file")+'</div><div class="err">Not a valid contraption file</div>'; }
+  }
+  function run(files){ if(!files||!files.length)return; out.innerHTML=""; Array.prototype.forEach.call(files,function(f){handle(f);}); }
+  pick.addEventListener("change",function(){run(pick.files);});
+  ["dragenter","dragover"].forEach(function(ev){drop.addEventListener(ev,function(e){e.preventDefault();drop.classList.add("drag");});});
+  ["dragleave","drop"].forEach(function(ev){drop.addEventListener(ev,function(e){e.preventDefault();drop.classList.remove("drag");});});
+  drop.addEventListener("drop",function(e){ if(e.dataTransfer&&e.dataTransfer.files) run(e.dataTransfer.files); });
+  window.__bmStamp=stampCanvas; window.__bmLoadImg=loadImg; // test hooks
+})();
+</script>
 </body>
 </html>
