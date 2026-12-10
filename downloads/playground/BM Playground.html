@@ -596,7 +596,7 @@
 
     var P = D.createElement('div'); P.id = 'bmc';
     P.innerHTML =
-      '<header><img src="' + LOGO + '" alt="" title="Beech Marten" style="cursor:pointer"><b>BM CLIENT</b><i style="color:#a39888;font-style:normal">v' + VERSION + '</i><span id="bmc-min" title="Hide (` key)">_</span></header>' +
+      '<header><img src="' + LOGO + '" alt="" title="Beech Marten" style="cursor:pointer"><b>BM CLIENT</b><i style="color:#a39888;font-style:normal">v' + VERSION + '</i><span id="bmc-min" title="Hide (Right Shift)">_</span></header>' +
       '<div class="bd">' +
       '<div id="bmc-mode" class="mut"></div>' +
       '<h4>MY BUILD + CHECKPOINTS</h4>' +
@@ -610,12 +610,12 @@
       '<h4>TOOLS</h4><div class="mut">Ruler: press <b>\\</b> twice</div><button id="bmc-rep5">Replay last 5 s</button>' +
       '<div id="bmc-dsec"><h4>DOMAIN</h4><button id="bmc-dom">Marten\'s Den</button><div class="mut">Click to get it ready, then point and press <b>M</b>. Summons a Beech Marten shrine and a ring of lights; invisible slashes cut everything inside except your tracked build. Multiplayer: you have to be the host.</div></div>' +
       '<h4>TEST RANGE <span class="mut">(single player)</span></h4><button id="bmc-dum">Dummy at mouse</button><button id="bmc-pln">Balloon plane at mouse</button><button id="bmc-clr">Clear test stuff</button>' +
-      '<div class="mut" style="margin-top:6px">` hide/show panel &nbsp; \\ ruler &nbsp; Esc stop replay</div>' +
+      '<div class="mut" style="margin-top:6px">Right Shift hide/show panel &nbsp; \\ ruler &nbsp; Esc stop replay</div>' +
       '</div>';
     function tog(k, t) { return '<label><input type="checkbox" data-k="' + k + '"' + (S[k] ? ' checked' : '') + '>' + t + '</label>'; }
+    P.style.display = 'none';   // hidden until Right Shift
     D.body.appendChild(P);
-    var tag = D.createElement('div'); tag.id = 'bmc-tag'; tag.textContent = 'BM Client on'; tag.title = 'BM Client is running (click to show panel)'; D.body.appendChild(tag);
-    tag.onclick = function () { toggle(true); };
+    var tag = D.createElement('div'); tag.id = 'bmc-tag'; tag.style.display = 'none'; D.body.appendChild(tag);
     function $(id) { return D.getElementById(id); }
 
     $('bmc-trk').onclick = trackFromSelection;
@@ -626,8 +626,33 @@
     (function () { var clicks = [], logo = P.querySelector('header img');
       logo.addEventListener('click', function () {
         var t = performance.now(); clicks = clicks.filter(function (c) { return t - c < 1200; }); clicks.push(t);
-        if (clicks.length >= 3 && !denUnlocked) { denUnlocked = true; refreshDen(); toast("The Beech Marten opens its den... Marten's Den unlocked"); clicks = []; }
+        if (clicks.length >= 3 && !denUnlocked) { clicks = []; askCode(); }
       }); })();
+    // secret code box (the code itself is not stored in this file, only its hash)
+    function fnv(str) { var h = 0x811c9dc5; for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h >>> 0; }
+    var CODE_HASH = 1548349046;
+    function askCode() {
+      var old = $('bmc-code'); if (old) { old.querySelector('input').focus(); return; }
+      var box = D.createElement('div'); box.id = 'bmc-code';
+      box.style.cssText = 'padding:6px 8px;border-bottom:1px solid #4a3a2c;background:#1c1814';
+      box.innerHTML = '<input type="password" placeholder="code" autocomplete="off" spellcheck="false" style="width:100%;box-sizing:border-box;background:#0c0b0a;color:#f5e9cc;border:1px solid #6b4a2f;padding:3px 6px;font:12px monospace">';
+      P.querySelector('header').insertAdjacentElement('afterend', box);
+      var inp = box.querySelector('input'); inp.focus();
+      inp.addEventListener('keydown', function (e) {
+        e.stopPropagation();
+        if (e.key === 'Escape') { box.remove(); return; }
+        if (e.key !== 'Enter') return;
+        if (fnv(inp.value.trim().toLowerCase()) === CODE_HASH) { box.remove(); unlockSpecial(); }
+        else { inp.value = ''; inp.style.borderColor = '#ff8080'; setTimeout(function () { inp.style.borderColor = '#6b4a2f'; }, 600); }
+      });
+      inp.addEventListener('keyup', function (e) { e.stopPropagation(); });
+    }
+    var special = false;
+    function unlockSpecial() {
+      special = true; denUnlocked = true; refreshDen();
+      toast('The Beech Marten opens its den... special abilities unlocked');
+      try { W.dispatchEvent(new Event('bmc-special')); } catch (e) {}
+    }
     refreshDen();
     $('bmc-rep5').onclick = startReplay;
     $('bmc-dum').onclick = spawnDummy; $('bmc-pln').onclick = spawnPlane; $('bmc-clr').onclick = clearTest;
@@ -684,14 +709,22 @@
 
     W.addEventListener('keydown', function (e) {
       var tgt = e.target; if (tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'TEXTAREA' || tgt.isContentEditable)) return;
-      if (e.key === '`') { toggle(); e.preventDefault(); e.stopPropagation(); }
-      else if (e.key === '\\') { rulerKey(); e.preventDefault(); e.stopPropagation(); }
+      if (e.code === 'ShiftRight') { rsDown = true; return; }
+      if (rsDown) rsUsed = true;
+      if (e.key === '\\') { rulerKey(); e.preventDefault(); e.stopPropagation(); }
       else if ((e.key === 'm' || e.key === 'M') && denArmed) { startDomain(); e.preventDefault(); e.stopPropagation(); }
       else if (e.key === 'Escape' && (replay || ruler.a)) { replay = null; ruler.a = ruler.b = null; e.preventDefault(); e.stopPropagation(); }
     }, true);
 
-    W.BMC = { version: VERSION, toggle: toggle, track: trackFromSelection, checkpoint: checkpoint, restore: restore, legality: legality, settings: S, tracked: function () { return tracked; }, domain: startDomain, armDen: armDen };
-    toast('BM Client v' + VERSION + ' loaded - press ` to hide/show');
+    var rsDown = false, rsUsed = false;
+    W.addEventListener('keyup', function (e) {
+      if (e.code !== 'ShiftRight') return;
+      var tgt = e.target; if (tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'TEXTAREA' || tgt.isContentEditable)) { rsDown = rsUsed = false; return; }
+      if (rsDown && !rsUsed) toggle();   // tap Right Shift on its own (not Right Shift + another key)
+      rsDown = rsUsed = false;
+    }, true);
+    W.BMC = { special: function () { return special; }, version: VERSION, toggle: toggle, track: trackFromSelection, checkpoint: checkpoint, restore: restore, legality: legality, settings: S, tracked: function () { return tracked; }, domain: startDomain, armDen: armDen };
+    toast('BM Client v' + VERSION + ' loaded - Right Shift to open');
   }
 })();
 </script><script>
@@ -717,11 +750,21 @@
     function spawn(id, x, y, cfg) { return k.spawn(id, x, y, cfg ? { config: cfg } : {}); }
     function box(x0, y0, x1, y1, mat) { return { pts: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], mat: mat || 'ground' }; }
     function headGone(h) { var hd = h.parts.filter(function (p) { return /head/i.test(p.name); })[0]; return !hd || hd.destroyed; }
+    // a zombie counts as killed when it's dead, or when it has been knocked down and not moved for 3 s (shot zombies often lie there "alive")
+    function zDead(z) {
+      if (!alive(z) || headGone(z) || z.alive === false) return true;
+      var t = performance.now();
+      if (z.state === 'down' || z.state === 'dead') { if (!z._bmDown) z._bmDown = t; return t - z._bmDown > 3000; }
+      z._bmDown = 0; return false;
+    }
     function isDown(h) { return !alive(h) || headGone(h) || (h.alive === false && !h.zombie); }
 
+    // ramps up both sides of the bunker, made of 0.25 m steps (zombies stall on a smooth slope but walk these at full speed)
+    var STAIRS = [];
+    for (var si = 0; si < 14; si++) { var sw = 14 - si, sy = -0.5 + 0.25 * (si + 1); STAIRS.push(box(8, -0.5, 8 + sw, sy, 'rock'), box(-8 - sw, -0.5, -8, sy, 'rock')); }
     var MAPS = {
       siege: { id: 'bm-siege', name: 'BM Siege', width: 180, height: 60, theme: 'night',
-        terrain: [box(-8, -0.5, 8, 3, 'rock'), box(-90, -0.5, -84, 6, 'rock'), box(84, -0.5, 90, 6, 'rock')] },
+        terrain: STAIRS.concat([box(-8, -0.5, 8, 3, 'rock'),  box(-90, -0.5, -84, 6, 'rock'), box(84, -0.5, 90, 6, 'rock')]) },
       demo: { id: 'bm-demolition', name: 'BM Demolition', width: 200, height: 60, theme: 'desert',
         terrain: [box(30, -0.5, 90, 1, 'rock')] },
       launch: { id: 'bm-launch', name: 'BM Launch Field', width: 1000, height: 120, theme: 'outdoors',
@@ -750,7 +793,7 @@
 
 
     /* ---- Siege rules: build zones, starter kit only, no contraptions, no metal, zombies can't be deleted ---- */
-    var SIEGE_ZONES = [{ x0: -9, x1: 9, y1: 15, name: 'Bunker' }, { x0: -27, x1: -19, y1: 12, name: 'West post' }, { x0: 19, x1: 27, y1: 12, name: 'East post' }];
+    var SIEGE_ZONES = [{ x0: -9, x1: 9, y1: 15, name: 'Bunker' }, { x0: -22, x1: -13, y1: 12, name: 'West ramp' }, { x0: 13, x1: 22, y1: 12, name: 'East ramp' }];
     var SIEGE_KIT = {
       pistol: 1, revolver: 1, smg: 1, rifle: 1, shotgun: 1, 'double-barrel': 1, crossbow: 1, 'bolt-normal': 1,   // starter guns
       knife: 1, bat: 1, crowbar: 1, spear: 1, axe: 1,                                                       // starter melee
@@ -809,21 +852,24 @@
     function siege() {
       var surv = [];
       for (var i = -1; i <= 1; i++) { var h = spawn('human', i * 1.6, 4.2); try { h.setTeam && h.setTeam('blue'); } catch (e) {} surv.push(h); }
-      var S = { name: 'Zombie Siege', wave: 0, zs: [], phase: 'build', phaseT: performance.now() + 20000, surv: surv,
+      var S = { name: 'Zombie Siege', wave: 0, zs: [], kills: 0, dead: [], phase: 'build', phaseT: performance.now() + 20000, surv: surv,
         info: function () {
           var left = S.surv.filter(function (h) { return !isDown(h) && !h.zombie && !(h.infection > 0); }).length;
-          var zl = S.zs.filter(function (z) { return !isDown(z); }).length;
+          var zl = S.zs.filter(function (z) { return !zDead(z); }).length;
           return ['ZOMBIE SIEGE  ·  wave ' + S.wave, S.phase === 'build' ? 'Build defenses! Next wave in ' + Math.max(0, Math.ceil((S.phaseT - performance.now()) / 1000)) + 's' : zl + ' zombies left',
-            'Survivors: ' + left + '/3   ·   Best: wave ' + best('siege')];
+            'Survivors: ' + left + '/3   ·   Kills: ' + S.kills + '   ·   Best: wave ' + best('siege')];
         },
         tick: function (now) {
           if (S.enforce) S.enforce();
+          S.zs.forEach(function (z) { var d = zDead(z), i = S.dead.indexOf(z); if (d && i < 0) { S.dead.push(z); S.kills++; } else if (!d && i >= 0) { S.dead.splice(i, 1); S.kills--; } });
+          // survivors hold the bunker instead of walking down the stairs to fight
+          S.surv.forEach(function (h) { if (!alive(h) || !h.alive || h.zombie) return; var x = h.parts[0].x; if (Math.abs(x) > 6.5) { try { h.stopFighting && h.stopFighting(); h.goTo && h.goTo(0); } catch (e) {} } });
           var left = S.surv.filter(function (h) { return !isDown(h) && !h.zombie && !(h.infection > 0); }).length;
           if (!left) { var w = Math.max(0, S.wave - 1); if (w > best('siege')) setBest('siege', w); stop('BM: The survivors fell. You cleared ' + w + ' wave' + (w === 1 ? '' : 's') + '.'); return; }
           if (S.phase === 'build' && now >= S.phaseT) {
             S.wave++; S.phase = 'fight'; var n = 2 + S.wave * 2;
             for (var j = 0; j < n; j++) {
-              var side = j % 2 ? 1 : -1, x = side * (52 - Math.random() * 10);
+              var side = j % 2 ? 1 : -1, x = side * (34 - Math.random() * 6);
               var z = spawn('human', x, 2 + Math.random());
               try { z.infect(); z.infection = 0.95; } catch (e) {}
               S.zs.push(z);
@@ -833,17 +879,18 @@
             // zombies only notice prey within ~30 m on their own, so point every zombie at the nearest survivor
             var prey = S.surv.filter(function (h) { return alive(h) && h.alive && !h.zombie && !(h.infection > 0); });
             S.zs.forEach(function (z) {
-              if (!z.zombie || isDown(z)) return;
+              if (!z.zombie || zDead(z)) return;
               var f = z.foe;
               if (f && alive(f) && f.alive && !f.zombie) return;
               var zx = z.parts[0].x, tgt = null, bd = 1e9;
               prey.forEach(function (h) { var d = Math.abs(h.parts[0].x - zx); if (d < bd) { bd = d; tgt = h; } });
               try { if (tgt && z.fight) z.fight(tgt, false); else if (z.goTo) z.goTo(0); } catch (e) { z.goal = 'walk'; z.targetX = 0; z.goalT = 30; }
             });
-            var zl = S.zs.filter(function (z) { return !isDown(z); }).length;
+            var zl = S.zs.filter(function (z) { return !zDead(z); }).length;
             if (!zl) {
               if (S.wave > best('siege')) setBest('siege', S.wave);
-              S.phase = 'build'; S.phaseT = now + 12000; S.zs = [];
+              S.zs.forEach(function (z) { try { if (z.alive) z.die(); } catch (e) {} });   // finish off the knocked-down ones so they don't get back up
+              S.phase = 'build'; S.phaseT = now + 12000; S.zs = []; S.dead = [];
               toast('BM: Wave ' + S.wave + ' cleared! 12 s to repair.');
             }
           }
@@ -971,6 +1018,540 @@
       if (G && G.key && G.key(e)) { e.preventDefault(); e.stopPropagation(); }
     }, true);
     W.BMG = { start: function (id) { begin(id, SETUP[id]); }, stop: stop, state: function () { return G; }, maps: MAPS };
+  }
+  boot();
+})();
+
+</script><script>
+/* =====================================================================
+   BM CLIENT - WORLDEDIT  (Beech Marten Council)
+   Type  worldedit  anywhere in the game to open/close it.
+   Drag a selection box, then use the buttons or type //commands.
+   ===================================================================== */
+(function () {
+  'use strict';
+  function boot() {
+    var W = window, D = document;
+    if (!W.bp || !W.bp.game || !W.bp.controls) { setTimeout(boot, 400); return; }
+    if (W.BMWE) return;
+    var bp = W.bp, g = bp.game, ctl = bp.controls, ui = bp.ui, k = bp.kit;
+
+    var ON = false, SEL = null, selecting = false, drag = null, CLIP = null, panel, out, cmd, ov;
+    var KEY = 'worldedit', buf = '';
+
+    function toast(m) { try { ui.toast(m); } catch (e) {} }
+    function say(m) { if (out) { out.textContent = m; } }
+    function siegeOn() { try { var s = W.BMG && W.BMG.state(); return !!(s && s.id === 'siege'); } catch (e) { return false; } }
+    function blocked() { if (siegeOn()) { say('WorldEdit is off during Zombie Siege.'); return true; } return false; }
+    function needSel() { if (!SEL) { say('Make a selection first: click Select, then drag a box.'); return true; } return false; }
+    function rect() { return { x0: Math.min(SEL.ax, SEL.bx), x1: Math.max(SEL.ax, SEL.bx), y0: Math.min(SEL.ay, SEL.by), y1: Math.max(SEL.ay, SEL.by) }; }
+    function r2(v) { return Math.round(v * 100) / 100; }
+
+    /* ---------- entities ---------- */
+    function center(e) { var x = 0, y = 0, n = 0; e.parts.forEach(function (p) { if (!p.destroyed) { x += p.x; y += p.y; n++; } }); return n ? { x: x / n, y: y / n } : null; }
+    function inSel(e) { var c = center(e), r = rect(); return c && c.x >= r.x0 && c.x <= r.x1 && c.y >= r.y0 && c.y <= r.y1; }
+    function selEntities() { return g.entities.filter(function (e) { return !e.destroyed && inSel(e); }); }
+    var DEFS = {};
+    function defOf(id) {
+      if (DEFS[id]) return DEFS[id];
+      try { var e = k.spawn(id, 0, 1e4, {}); if (!e) return null; var d = e.def; g.removeNow(e); DEFS[id] = d; return d; } catch (x) { return null; }
+    }
+    function idOf(e) { return e.def && e.def.id; }
+
+    /* ---------- terrain ---------- */
+    function worldMap() { return !!(g.map && g.map.world); }
+    function terrainOk() { if (worldMap()) { say('Terrain edits need a regular map, not the endless World. Pick a map in the Maps menu first.'); return false; } return true; }
+    function setTerrain(list, label) {
+      try { ctl.history.record(label); } catch (e) {}
+      var m = {}; for (var kk in g.map) m[kk] = g.map[kk];
+      m.terrain = list;
+      ctl.reshapeMap(m);
+    }
+    function boxPts(x0, y0, x1, y1) { return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]; }
+    // clip polygon to half-plane: keep points where s*(coord - v) >= 0 ; axis 0 = x, 1 = y
+    function clipHalf(pts, axis, v, s) {
+      var res = [];
+      for (var i = 0; i < pts.length; i++) {
+        var a = pts[i], b = pts[(i + 1) % pts.length], ina = s * (a[axis] - v) >= 0, inb = s * (b[axis] - v) >= 0;
+        if (ina) res.push(a);
+        if (ina !== inb) { var t = (v - a[axis]) / (b[axis] - a[axis]), p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; res.push(p); }
+      }
+      return res;
+    }
+    function area(pts) { var s = 0; for (var i = 0; i < pts.length; i++) { var a = pts[i], b = pts[(i + 1) % pts.length]; s += a[0] * b[1] - b[0] * a[1]; } return Math.abs(s / 2); }
+    function subtractRect(poly, r) {
+      var P = poly.pts, out = [];
+      var pieces = [
+        clipHalf(P, 0, r.x0, -1),
+        clipHalf(P, 0, r.x1, 1),
+        clipHalf(clipHalf(clipHalf(P, 0, r.x0, 1), 0, r.x1, -1), 1, r.y0, -1),
+        clipHalf(clipHalf(clipHalf(P, 0, r.x0, 1), 0, r.x1, -1), 1, r.y1, 1)
+      ];
+      pieces.forEach(function (pp) { if (pp.length >= 3 && area(pp) > 0.01) { var c = {}; for (var kk in poly) c[kk] = poly[kk]; c.pts = pp.map(function (q) { return [r2(q[0]), r2(q[1])]; }); out.push(c); } });
+      return out;
+    }
+    function clearTerrain(r) { var res = []; (g.map.terrain || []).forEach(function (t) { subtractRect(t, r).forEach(function (p) { res.push(p); }); }); return res; }
+
+    var MATS = { rock: 1, ground: 1, dirt: 'ground', concrete: 1, brick: 1, metal: 1, windows: 1, glass: 'windows', stone: 'rock' };
+    function mat(m) { m = (m || 'rock').toLowerCase(); if (!MATS[m]) return null; return MATS[m] === 1 ? m : MATS[m]; }
+
+    /* ---------- commands ---------- */
+    var CMDS = {
+      sel: function () { startSelect(); },
+      desel: function () { SEL = null; say('Selection cleared.'); },
+      size: function () { if (needSel()) return; var r = rect(); say('Selection: ' + r2(r.x1 - r.x0) + ' m wide x ' + r2(r.y1 - r.y0) + ' m tall, ' + selEntities().length + ' objects.'); },
+      set: function (a) {
+        if (needSel()) return; var r = rect(), m = (a[0] || 'rock').toLowerCase();
+        if (m === 'air' || m === '0') {
+          var ents = selEntities(); if (ents.length) ctl.deleteEntities(ents);
+          if (!worldMap() && (g.map.terrain || []).length) setTerrain(clearTerrain(r), 'WorldEdit: set air');
+          say('Cleared ' + ents.length + ' objects' + (worldMap() ? ' (terrain in the World map can\'t be removed).' : ' and the terrain in the selection.'));
+          return;
+        }
+        var mm = mat(m); if (!mm) { say('Unknown material "' + m + '". Use rock, ground, concrete, brick, metal, windows or air.'); return; }
+        if (!terrainOk()) return;
+        var list = clearTerrain(r); list.push({ pts: boxPts(r2(r.x0), r2(r.y0), r2(r.x1), r2(r.y1)), mat: mm });
+        setTerrain(list, 'WorldEdit: set ' + mm); say('Filled the selection with ' + mm + '.');
+      },
+      walls: function (a) {
+        if (needSel() || !terrainOk()) return; var r = rect(), mm = mat(a[0] || 'rock'), t = +a[1] || 0.5;
+        if (!mm) { say('Unknown material.'); return; }
+        var list = (g.map.terrain || []).slice();
+        list.push({ pts: boxPts(r.x0, r.y0, r.x0 + t, r.y1), mat: mm }, { pts: boxPts(r.x1 - t, r.y0, r.x1, r.y1), mat: mm }, { pts: boxPts(r.x0, r.y1 - t, r.x1, r.y1), mat: mm }, { pts: boxPts(r.x0, r.y0, r.x1, r.y0 + t), mat: mm });
+        list.forEach(function (p) { p.pts = p.pts.map(function (q) { return [r2(q[0]), r2(q[1])]; }); });
+        setTerrain(list, 'WorldEdit: walls'); say('Built ' + mm + ' walls around the selection.');
+      },
+      ramp: function (a) {
+        if (needSel() || !terrainOk()) return; var r = rect(), dir = (a[0] || 'right').toLowerCase(), mm = mat(a[1] || 'rock') || 'rock';
+        var up = dir === 'left' ? [[r.x0, r.y0], [r.x1, r.y0], [r.x0, r.y1]] : [[r.x0, r.y0], [r.x1, r.y0], [r.x1, r.y1]];
+        var list = (g.map.terrain || []).slice(); list.push({ pts: up.map(function (q) { return [r2(q[0]), r2(q[1])]; }), mat: mm });
+        setTerrain(list, 'WorldEdit: ramp'); say('Ramp built (high side ' + (dir === 'left' ? 'left' : 'right') + ').');
+      },
+      del: function () { if (needSel()) return; var e = selEntities(); if (e.length) ctl.deleteEntities(e); say('Deleted ' + e.length + ' objects.'); },
+      count: function () {
+        if (needSel()) return; var c = {}; selEntities().forEach(function (e) { var id = idOf(e) || '?'; c[id] = (c[id] || 0) + 1; });
+        var ks = Object.keys(c).sort(function (a, b) { return c[b] - c[a]; });
+        say(ks.length ? ks.map(function (kk) { return c[kk] + ' ' + kk; }).join(', ') : 'Nothing in the selection.');
+      },
+      copy: function () {
+        if (needSel()) return false; var all = ctl.history.capture('we').snap, ents = g.entities, map = {}, list = [];
+        if (!all || !all.entities) { say('Copy failed.'); return false; }
+        var r = rect();
+        all.entities.forEach(function (s, i) {
+          var x = 0, y = 0, n = 0; (s.parts || []).forEach(function (p) { if (p && typeof p.x === 'number') { x += p.x; y += p.y; n++; } });
+          if (n && x / n >= r.x0 && x / n <= r.x1 && y / n >= r.y0 && y / n <= r.y1) { map[i] = list.length; list.push(s); }
+        });
+        var conns = (all.connections || []).filter(function (c) { return c.a && map[c.a[0]] !== undefined && (!c.b || map[c.b[0]] !== undefined); }).map(function (c) {
+          var n = JSON.parse(JSON.stringify(c)); n.a[0] = map[c.a[0]]; if (n.b) n.b[0] = map[c.b[0]]; return n;
+        });
+        if (!list.length) { say('Nothing to copy in the selection.'); return false; }
+        CLIP = { entities: list, connections: conns };
+        say('Copied ' + list.length + ' objects (' + conns.length + ' connections). Point at a spot and //paste.'); return true;
+      },
+      cut: function () { if (CMDS.copy() === false) return; var e = selEntities(); ctl.deleteEntities(e); say('Cut ' + e.length + ' objects. Point at a spot and //paste.'); },
+      paste: function () {
+        if (!CLIP) { say('Clipboard is empty: //copy first.'); return; }
+        ctl.placer.place_(JSON.parse(JSON.stringify(CLIP)), 'WorldEdit paste', { x: ctl.wx, y: ctl.wy }); say('Pasted ' + CLIP.entities.length + ' objects at the mouse.');
+      },
+      stack: function (a) {
+        if (needSel()) return; var n = Math.max(1, Math.min(20, +a[0] || 1)), dir = (a[1] || 'right').toLowerCase(), r = rect();
+        if (CMDS.copy() === false) return;
+        var w = r.x1 - r.x0, h = r.y1 - r.y0, cx = (r.x0 + r.x1) / 2, cy = r.y0;
+        for (var i = 1; i <= n; i++) {
+          var dx = dir === 'left' ? -w * i : dir === 'up' ? 0 : w * i, dy = dir === 'up' ? h * i : 0;
+          ctl.placer.place_(JSON.parse(JSON.stringify(CLIP)), 'WorldEdit stack', { x: cx + dx, y: cy + dy });
+        }
+        say('Stacked ' + n + ' cop' + (n === 1 ? 'y' : 'ies') + ' ' + dir + '.');
+      },
+      fill: function (a) {
+        if (needSel()) return; var id = a[0], gap = Math.max(0.2, +a[1] || 0); if (!id) { say('Usage: //fill crate [gap]'); return; }
+        var d = defOf(id); if (!d) { say('No item called "' + id + '".'); return; }
+        var r = rect(), probe = k.spawn(id, 0, 30, {}), bw = 1, bh = 1;
+        if (probe) { var xs = [], ys = []; probe.parts.forEach(function (p) { var hw = (p.w || 0) / 64, hh = (p.h || 0) / 64; xs.push(p.x - hw, p.x + hw); ys.push(p.y - hh, p.y + hh); }); bw = Math.max(0.2, Math.max.apply(0, xs) - Math.min.apply(0, xs)); bh = Math.max(0.2, Math.max.apply(0, ys) - Math.min.apply(0, ys)); g.removeNow(probe); }
+        var sx = bw + gap, sy = bh + gap, n = 0;
+        for (var y = r.y0 + bh / 2; y <= r.y1 - bh / 2 + 1e-6 && n < 400; y += sy)
+          for (var x = r.x0 + bw / 2; x <= r.x1 - bw / 2 + 1e-6 && n < 400; x += sx) { ctl.placer.spawn(d, false, { x: x, y: y }, 0.0001); n++; }
+        say('Filled the selection with ' + n + ' ' + id + (n >= 400 ? ' (capped at 400)' : '') + '.');
+      },
+      replace: function (a) {
+        if (needSel()) return; var from = a[0], to = a[1]; if (!from || !to) { say('Usage: //replace crate plank'); return; }
+        var d = defOf(to); if (!d) { say('No item called "' + to + '".'); return; }
+        var hit = selEntities().filter(function (e) { return idOf(e) === from; }), spots = hit.map(center);
+        if (!hit.length) { say('No ' + from + ' in the selection.'); return; }
+        ctl.deleteEntities(hit); spots.forEach(function (c) { ctl.placer.spawn(d, false, { x: c.x, y: c.y }, 0.0001); });
+        say('Replaced ' + hit.length + ' ' + from + ' with ' + to + '.');
+      },
+      undo: function () { ctl.undo(); },
+      redo: function () { ctl.redo(); },
+      help: function () {
+        say('//sel  //desel  //size  //set rock|ground|concrete|brick|metal|windows|air  //walls rock [thick]  //ramp right|left [mat]  //del  //count  //copy  //cut  //paste  //stack 3 right|left|up  //fill crate [gap]  //replace crate plank  //undo  //redo');
+      }
+    };
+    function run(line) {
+      line = String(line || '').trim().replace(/^\/+/, ''); if (!line) return;
+      var parts = line.split(/\s+/), c = parts.shift().toLowerCase(), f = CMDS[c];
+      if (!f) { say('Unknown command //' + c + ' - type //help'); return; }
+      if (c !== 'help' && c !== 'desel' && c !== 'size' && c !== 'count' && blocked()) return;
+      try { f(parts); } catch (e) { say('//' + c + ' failed: ' + (e && e.message)); }
+    }
+
+    /* ---------- selection with the mouse ---------- */
+    function gameCanvas() { return g.renderer && (g.renderer.canvas || g.renderer.cv) || D.querySelector('canvas'); }
+    function startSelect() { selecting = true; say('Drag a box on the map to select. (Esc cancels)'); }
+    function onPDown(e) {
+      if (!ON || !selecting || e.button !== 0) return;
+      var c = gameCanvas(); if (c && e.target !== c) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      drag = { ax: ctl.wx, ay: ctl.wy }; SEL = { ax: ctl.wx, ay: ctl.wy, bx: ctl.wx, by: ctl.wy };
+    }
+    function onPMove() { if (drag) { SEL.bx = ctl.wx; SEL.by = ctl.wy; } }
+    function onPUp(e) {
+      if (!drag) return; e.preventDefault(); e.stopImmediatePropagation();
+      SEL.bx = ctl.wx; SEL.by = ctl.wy; drag = null; selecting = false;
+      var r = rect(); say('Selected ' + r2(r.x1 - r.x0) + ' x ' + r2(r.y1 - r.y0) + ' m, ' + selEntities().length + ' objects.');
+    }
+    W.addEventListener('pointerdown', onPDown, true);
+    W.addEventListener('pointermove', onPMove, true);
+    W.addEventListener('pointerup', onPUp, true);
+
+    /* ---------- overlay ---------- */
+    function frame() {
+      W.requestAnimationFrame(frame);
+      if (!ov) return; var c = gameCanvas(); if (!c) return;
+      var b = c.getBoundingClientRect();
+      if (ov.width !== Math.round(b.width) || ov.height !== Math.round(b.height)) { ov.width = Math.round(b.width); ov.height = Math.round(b.height); }
+      ov.style.left = b.left + 'px'; ov.style.top = b.top + 'px'; ov.style.width = b.width + 'px'; ov.style.height = b.height + 'px';
+      var cx = ov.getContext('2d'); cx.clearRect(0, 0, ov.width, ov.height);
+      if (!ON || !SEL) return;
+      var R = g.renderer, sc = ov.width / (b.width || ov.width), r = rect();
+      var a = R.worldToScreen(r.x0, r.y0), bb = R.worldToScreen(r.x1, r.y1);
+      var x = Math.min(a.x, bb.x) * sc, y = Math.min(a.y, bb.y) * sc, w = Math.abs(bb.x - a.x) * sc, h = Math.abs(bb.y - a.y) * sc;
+      cx.save(); cx.fillStyle = 'rgba(245,233,204,0.10)'; cx.fillRect(x, y, w, h);
+      cx.setLineDash([7, 5]); cx.lineWidth = 2; cx.strokeStyle = '#d6966e'; cx.strokeRect(x, y, w, h);
+      cx.setLineDash([]); cx.fillStyle = '#f5e9cc'; cx.font = '11px monospace';
+      cx.fillText(r2(r.x1 - r.x0) + ' x ' + r2(r.y1 - r.y0) + ' m', x + 4, y - 5);
+      cx.restore();
+    }
+
+    /* ---------- panel ---------- */
+    function build() {
+      var st = D.createElement('style');
+      st.textContent =
+        '#bmwe{position:fixed;left:12px;bottom:44px;z-index:99998;width:300px;background:#141210;border:2px solid #b06e3a;color:#f5e9cc;font:12px/1.35 monospace;box-shadow:0 4px 0 #000;display:none}' +
+        '#bmwe .hd{background:#b06e3a;color:#141210;font-weight:bold;padding:4px 8px;display:flex;justify-content:space-between;cursor:default}' +
+        '#bmwe .bd{padding:8px}#bmwe .row{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}' +
+        '#bmwe button{background:#241f1a;color:#f5e9cc;border:1px solid #6b4a2f;padding:3px 6px;font:11px monospace;cursor:pointer}#bmwe button:hover{border-color:#d6966e;color:#fff}' +
+        '#bmwe input{width:100%;box-sizing:border-box;background:#0c0b0a;color:#f5e9cc;border:1px solid #6b4a2f;padding:4px 6px;font:12px monospace}' +
+        '#bmwe .out{margin-top:6px;color:#d6966e;min-height:2.6em;word-wrap:break-word}#bmwe .lb{color:#d6966e;margin:2px 0 3px}' +
+        '#bmwe-ov{position:fixed;pointer-events:none}';
+      D.head.appendChild(st);
+      ov = D.createElement('canvas'); ov.id = 'bmwe-ov'; var gc = gameCanvas(); if (gc && gc.parentNode) gc.parentNode.insertBefore(ov, gc.nextSibling); else D.body.appendChild(ov);
+      panel = D.createElement('div'); panel.id = 'bmwe';
+      panel.innerHTML = '<div class="hd"><span>WORLDEDIT</span><span style="cursor:pointer" data-x>x</span></div><div class="bd">' +
+        '<div class="lb">Selection</div><div class="row"><button data-c="sel">Select</button><button data-c="desel">Clear</button><button data-c="size">Size</button><button data-c="count">Count</button></div>' +
+        '<div class="lb">Terrain</div><div class="row"><button data-c="set rock">Set rock</button><button data-c="set ground">Set ground</button><button data-c="set concrete">Set concrete</button><button data-c="set air">Set air</button><button data-c="walls rock">Walls</button><button data-c="ramp right">Ramp &#8599;</button><button data-c="ramp left">Ramp &#8598;</button></div>' +
+        '<div class="lb">Objects</div><div class="row"><button data-c="copy">Copy</button><button data-c="cut">Cut</button><button data-c="paste">Paste @ mouse</button><button data-c="stack 1 right">Stack &#8594;</button><button data-c="del">Delete</button><button data-c="undo">Undo</button></div>' +
+        '<input placeholder="//set rock   //fill crate   //help" spellcheck="false"><div class="out"></div></div>';
+      D.body.appendChild(panel);
+      out = panel.querySelector('.out'); cmd = panel.querySelector('input');
+      panel.addEventListener('click', function (e) { var b = e.target.closest('[data-c]'); if (b) run(b.getAttribute('data-c')); if (e.target.hasAttribute('data-x')) toggle(false); });
+      panel.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+      cmd.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') { run(cmd.value); cmd.select(); } if (e.key === 'Escape') cmd.blur(); });
+      cmd.addEventListener('keyup', function (e) { e.stopPropagation(); });
+      say('Click Select and drag a box, then pick an action or type //help.');
+      W.requestAnimationFrame(frame);
+    }
+    function toggle(v) {
+      if (!panel) build();
+      ON = v === undefined ? !ON : v; panel.style.display = ON ? 'block' : 'none';
+      if (!ON) { selecting = false; drag = null; }
+      toast(ON ? 'WorldEdit on - type worldedit again to close' : 'WorldEdit off');
+    }
+
+    /* ---------- "worldedit" typed anywhere ---------- */
+    W.addEventListener('keydown', function (e) {
+      var t = e.target, tag = t && t.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || (t && t.isContentEditable)) return;
+      if (e.key === 'Escape' && (selecting || drag)) { selecting = false; drag = null; say('Selection cancelled.'); e.stopImmediatePropagation(); return; }
+      if (e.ctrlKey || e.metaKey || e.altKey || !e.key || e.key.length !== 1) return;
+      var ch = e.key.toLowerCase(), nb = buf + ch;
+      if (KEY.indexOf(nb) === 0) buf = nb; else buf = KEY.indexOf(ch) === 0 ? ch : '';
+      // once "w" + more letters of the word are typed, keep the rest from triggering game hotkeys
+      if (buf.length >= 2) { e.preventDefault(); e.stopImmediatePropagation(); }
+      if (buf === KEY) { buf = ''; toggle(); }
+    }, true);
+
+    W.BMWE = { toggle: toggle, run: run, get sel() { return SEL; }, set sel(v) { SEL = v; } };
+  }
+  boot();
+})();
+
+</script><script>
+/* =====================================================================
+   BM CLIENT - ORBITAL RAILGUN  (Beech Marten Council)
+   Click "Orbital Railgun" (or press Shift+R), then click a target.
+   Every BM Client user in the lobby sees the full strike (synced by a marker).
+   A massive sniper drops out of orbit, charges, fires one beam straight
+   down through everything in the column, then disappears.
+   ===================================================================== */
+(function () {
+  'use strict';
+  function boot() {
+    var W = window, D = document;
+    if (!W.bp || !W.bp.game || !W.BMC || !D.querySelector('#bmc .bd')) { setTimeout(boot, 400); return; }
+    if (W.BMRG) return;
+    var bp = W.bp, g = bp.game, k = bp.kit, ctl = bp.controls, ui = bp.ui;
+
+    var BEAM_W = 3;          // beam width in metres (shots are spread across this)
+    var SHOTS = 9;           // sniper rounds fired across the beam
+    var T_LOCK = 700, T_DROP = 1300, T_CHARGE = 1500, T_BEAM = 900, T_GONE = 900;
+    var aiming = false, S = null, ov;
+
+    function toast(m) { try { ui.toast(m); } catch (e) {} }
+    function guest() { return !!(g.net && g.net.guest); }
+    function siegeOn() { try { var s = W.BMG && W.BMG.state(); return !!(s && s.id === 'siege'); } catch (e) { return false; } }
+    function gameCanvas() { return (g.renderer && (g.renderer.canvas || g.renderer.cv)) || D.querySelector('canvas'); }
+
+    /* ---------- the real hit: oversized sniper rounds fired straight down ---------- */
+    function groundAt(x) { try { return g.env.standAt(x, 1e4); } catch (e) { return 0; } }
+    function columnTop(x) {
+      var top = groundAt(x);
+      g.entities.forEach(function (e) { e.parts.forEach(function (p) { if (!p.destroyed && Math.abs(p.x - x) < BEAM_W + 2 && p.y > top) top = p.y; }); });
+      return top;
+    }
+    // everything goes through one "place" snapshot so it works the same for the host and for guests
+    // (a guest's place is sent to the host, who spawns it with the boosted gun stats and fires it)
+    function placeSnap(snap, active, label) {
+      if (guest()) { ctl.net.send({ op: 'place', snap: snap, dx: 0, dy: 0, label: label, frozen: true, active: !!active }); return null; }
+      var list = ctl.placer.place_(snap, label, { x: 0, y: 0 }) || [];
+      // place_ re-centres on the cursor: put every part back where the snapshot says
+      list.forEach(function (e, i) { var sp = snap.entities[i] && snap.entities[i].parts[0]; if (sp && e.main && e.main.teleport) e.main.teleport(sp.x, sp.y, sp.a || 0); if (e.setFrozen) e.setFrozen(true); });
+      if (active) list.forEach(function (e) { try { if (e.activatable && !e.destroyed) e.activate(); } catch (x) {} });
+      return list;
+    }
+    function part(x, y, a) { return { x: x, y: y, a: a || 0, vx: 0, vy: 0, av: 0, frozen: true, hp: null }; }
+    function strike(x) {
+      var y = columnTop(x) + 12, ents = [];
+      for (var i = 0; i < SHOTS; i++) {
+        var sx = x - BEAM_W / 2 + BEAM_W * i / (SHOTS - 1);
+        ents.push({ def: 'sniper', flip: false, parts: [part(sx, y + (i % 3) * 0.4, -Math.PI / 2)], extra: { gun: { damage: 250000, energy: 5e6, recoil: 0 } } });
+      }
+      ents.push({ def: 'c4', flip: false, parts: [part(x, groundAt(x) + 0.3, 0)] });
+      placeSnap({ entities: ents, connections: [] }, true, 'Orbital Railgun');
+      // the guns vanish right after firing - nothing is left behind
+      setTimeout(function () {
+        var gone = g.entities.filter(function (e) { return e.def && e.def.id === 'sniper' && !e.destroyed && e.parts[0] && Math.abs(e.parts[0].x - x) <= BEAM_W && e.parts[0].y > y - 3; });
+        if (gone.length) ctl.deleteEntities(gone);
+      }, guest() ? 450 : 150);
+    }
+
+    /* ---------- sync: a hidden marker tells every BM Client in the lobby to play the strike ---------- */
+    var MARK_UP = 45;   // marker sits this high above the ground at the target
+    function isMarker(e) {
+      if (!e || e.destroyed || !e.def || e.def.id !== 'brick' || !e.parts[0]) return false;
+      var p = e.parts[0], d = p.y - groundAt(p.x);
+      return Math.abs(d - MARK_UP) < 0.3 && !!(p.frozen || e.frozen);
+    }
+    var seen = typeof WeakSet !== 'undefined' ? new WeakSet() : null, myMarkX = null;
+    function dropMarker(x) {
+      myMarkX = x;
+      placeSnap({ entities: [{ def: 'brick', flip: false, parts: [part(x, groundAt(x) + MARK_UP, 0)] }], connections: [] }, false, 'Orbital Railgun');
+      setTimeout(function () { var m = g.entities.filter(isMarker); if (m.length) ctl.deleteEntities(m); myMarkX = null; }, T_LOCK + T_DROP + T_CHARGE + T_BEAM + 400);
+    }
+    setInterval(function () {
+      if (!seen) return;
+      g.entities.forEach(function (e) {
+        if (seen.has(e) || !isMarker(e)) return; seen.add(e);
+        var x = e.parts[0].x;
+        if (myMarkX !== null && Math.abs(x - myMarkX) < 0.5) return;  // my own strike, already playing
+        if (!S) play(x, false);
+      });
+    }, 100);
+
+    /* ---------- the big gun, drawn in screen space (muzzle pointing down) ---------- */
+    function drawGun(cx, mx, my, u, charge, alpha, glitch) {
+      // mx,my = muzzle tip on screen, u = pixels per art unit, gun extends upward
+      cx.save(); cx.globalAlpha = alpha; cx.translate(mx, my);
+      function R(x, y, w, h, c) { cx.fillStyle = c; cx.fillRect(Math.round(x * u), Math.round(-(y + h) * u), Math.ceil(w * u), Math.ceil(h * u)); }
+      var dark = '#23262b', mid = '#3c424b', lite = '#6d7682', edge = '#9aa4b1', fur = '#b06e3a', bib = '#f5e9cc';
+      // solar wings (satellite)
+      R(-46, 64, 28, 10, dark); R(18, 64, 28, 10, dark);
+      for (var w = 0; w < 4; w++) { R(-45 + w * 7, 65, 6, 8, '#1d3550'); R(19 + w * 7, 65, 6, 8, '#1d3550'); }
+      R(-18, 68, 36, 2, lite);
+      // thruster block / stock
+      R(-11, 74, 22, 16, mid); R(-11, 88, 22, 2, edge); R(-7, 90, 14, 4, dark);
+      R(-5, 94, 10, 2, charge > 0.05 ? 'rgba(255,190,120,' + (0.4 + charge * 0.6) + ')' : dark);
+      // receiver
+      R(-9, 44, 18, 30, mid); R(-9, 72, 18, 2, edge); R(-9, 44, 2, 30, lite);
+      R(-9, 52, 18, 3, fur); // Beech Marten stripe
+      // scope (sniper look)
+      R(10, 50, 6, 22, dark); R(10, 71, 6, 2, edge); R(9, 72, 8, 3, mid); R(9, 48, 8, 3, mid); R(9, 58, 3, 4, lite);
+      // bolt handle
+      R(-14, 60, 5, 2, lite); R(-16, 59, 3, 4, edge);
+      // barrel
+      R(-3, 6, 6, 38, dark); R(-3, 6, 1.5, 38, mid);
+      // rails either side
+      R(-7, 8, 2, 30, lite); R(5, 8, 2, 30, lite);
+      // coils light up one by one while charging
+      for (var c = 0; c < 6; c++) {
+        var lit = charge * 6 - (5 - c), col = lit > 0 ? 'rgba(150,230,255,' + Math.min(1, 0.35 + lit) + ')' : mid;
+        R(-8, 10 + c * 5.5, 16, 2.5, col);
+      }
+      // muzzle brake
+      R(-6, 0, 12, 6, mid); R(-6, 2, 12, 1, dark); R(-6, 4, 12, 1, dark);
+      // label
+      cx.fillStyle = bib; cx.font = 'bold ' + Math.max(8, Math.round(4 * u)) + 'px monospace'; cx.textAlign = 'center';
+      cx.fillText('BM-01', 0, -58 * u);
+      if (glitch > 0) { // dissolve into scanlines
+        cx.globalCompositeOperation = 'destination-out';
+        for (var i = 0; i < 40; i++) { var yy = -Math.random() * 100 * u; cx.fillRect(-60 * u, yy, 120 * u, Math.random() * 3 * u * glitch * 3); }
+      }
+      cx.restore();
+    }
+
+    /* ---------- animation ---------- */
+    function play(x, mine) {
+      if (S) return;
+      S = { x: x, t0: performance.now(), fired: false, mine: !!mine, shake: 0, sparks: [] };
+      if (!mine) toast('ORBITAL RAILGUN incoming!');
+    }
+    function fire(x) {
+      if (S) return;
+      play(x, true); dropMarker(x);
+      toast('ORBITAL RAILGUN // target locked');
+    }
+    function frame() {
+      W.requestAnimationFrame(frame);
+      var c = gameCanvas(); if (!ov || !c) return;
+      var b = c.getBoundingClientRect();
+      if (ov.width !== Math.round(b.width) || ov.height !== Math.round(b.height)) { ov.width = Math.round(b.width); ov.height = Math.round(b.height); }
+      ov.style.left = b.left + 'px'; ov.style.top = b.top + 'px'; ov.style.width = b.width + 'px'; ov.style.height = b.height + 'px';
+      var cx = ov.getContext('2d'); cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, ov.width, ov.height);
+      var R = g.renderer, sc = ov.width / (b.width || ov.width);
+      function scr(wx, wy) { var p = R.worldToScreen(wx, wy); return { x: p.x * sc, y: p.y * sc }; }
+
+      if (aiming && !S) { // reticle follows the mouse
+        var m = scr(ctl.wx, groundAt(ctl.wx)), r = 18 + Math.sin(performance.now() / 120) * 3;
+        cx.save(); cx.strokeStyle = '#ff5a3c'; cx.lineWidth = 2;
+        cx.beginPath(); cx.arc(m.x, m.y, r, 0, 7); cx.stroke();
+        cx.beginPath(); cx.moveTo(m.x - r - 8, m.y); cx.lineTo(m.x - 6, m.y); cx.moveTo(m.x + 6, m.y); cx.lineTo(m.x + r + 8, m.y); cx.moveTo(m.x, m.y - r - 8); cx.lineTo(m.x, m.y - 6); cx.stroke();
+        cx.setLineDash([4, 6]); cx.globalAlpha = 0.5; cx.beginPath(); cx.moveTo(m.x, 0); cx.lineTo(m.x, m.y - r); cx.stroke();
+        cx.fillStyle = '#ff5a3c'; cx.globalAlpha = 1; cx.font = '11px monospace'; cx.fillText('ORBITAL RAILGUN - click to fire, Esc to cancel', m.x + r + 10, m.y - r);
+        cx.restore();
+      }
+      if (!S) return;
+
+      var t = performance.now() - S.t0, tDrop = T_LOCK, tCharge = tDrop + T_DROP, tFire = tCharge + T_CHARGE, tEnd = tFire + T_BEAM, tGone = tEnd + T_GONE;
+      if (t > tGone) { S = null; return; }
+      var tg = scr(S.x, groundAt(S.x)), H = ov.height;
+      var u = Math.max(2.2, H * 0.42 / 100);              // gun is ~42% of screen height
+      var hoverY = Math.max(u * 100 + 10, tg.y - H * 0.45); // muzzle height on screen
+      var shake = 0;
+
+      // darken the sky during the strike
+      var dim = t < tFire ? Math.min(1, t / 900) * 0.35 : t < tEnd ? 0.35 : 0.35 * (1 - (t - tEnd) / T_GONE);
+      cx.fillStyle = 'rgba(5,8,14,' + Math.max(0, dim) + ')'; cx.fillRect(0, 0, ov.width, H);
+
+      // lock-on rings closing in
+      if (t < tFire) {
+        var k1 = Math.min(1, t / T_LOCK);
+        cx.save(); cx.strokeStyle = '#ff5a3c'; cx.lineWidth = 2; cx.globalAlpha = 0.9;
+        for (var i = 0; i < 3; i++) { var rr = (1 - k1) * (140 + i * 60) + 16 + i * 8; cx.beginPath(); cx.arc(tg.x, tg.y, rr, 0, 7); cx.stroke(); }
+        cx.font = 'bold 12px monospace'; cx.fillStyle = '#ff5a3c'; cx.textAlign = 'center';
+        cx.fillText(t < tCharge ? 'TARGET LOCKED' : 'CHARGING ' + Math.min(100, Math.round((t - tCharge) / T_CHARGE * 100)) + '%', tg.x, tg.y + 40);
+        cx.restore();
+      }
+
+      // gun position: drops in from above the screen, recoils up when it fires, then dissolves
+      var gy;
+      if (t < tDrop) gy = -20;
+      else if (t < tCharge) { var e = (t - tDrop) / T_DROP; e = 1 - Math.pow(1 - e, 3); gy = -20 + (hoverY + 20) * e; }
+      else if (t < tFire) gy = hoverY;
+      else { var kick = Math.min(1, (t - tFire) / 140); gy = hoverY - 30 * kick + Math.min(30, (t - tFire - 140) * 0.05) * (t > tFire + 140 ? 1 : 0); }
+      var charge = t < tCharge ? 0 : Math.min(1, (t - tCharge) / T_CHARGE);
+      var alpha = t < tEnd ? 1 : Math.max(0, 1 - (t - tEnd) / T_GONE), glitch = t < tEnd ? 0 : (t - tEnd) / T_GONE;
+      if (t >= tDrop) {
+        if (t >= tCharge && t < tFire) shake = charge * 3;
+        var jx = (Math.random() - 0.5) * shake;
+        // targeting laser while charging
+        if (charge > 0 && t < tFire) { cx.save(); cx.strokeStyle = 'rgba(255,80,60,' + (0.3 + 0.5 * charge) + ')'; cx.lineWidth = 1.5; cx.beginPath(); cx.moveTo(tg.x, gy); cx.lineTo(tg.x, tg.y); cx.stroke(); cx.restore(); }
+        drawGun(cx, tg.x + jx, gy, u, t >= tFire ? 1 - glitch : charge, alpha, glitch);
+        // energy ball + arcs at the muzzle
+        if (charge > 0 && t < tFire) {
+          var rad = 4 + charge * 16 * u / 3;
+          var grd = cx.createRadialGradient(tg.x, gy + 4, 0, tg.x, gy + 4, rad * 2.2);
+          grd.addColorStop(0, 'rgba(255,255,255,1)'); grd.addColorStop(0.3, 'rgba(170,235,255,0.9)'); grd.addColorStop(1, 'rgba(60,160,255,0)');
+          cx.fillStyle = grd; cx.beginPath(); cx.arc(tg.x, gy + 4, rad * 2.2, 0, 7); cx.fill();
+          cx.strokeStyle = 'rgba(200,245,255,0.9)'; cx.lineWidth = 1.5;
+          for (var a = 0; a < 3 + charge * 4; a++) {
+            cx.beginPath(); var ax = tg.x, ay = gy + 4; cx.moveTo(ax, ay);
+            var ang = Math.random() * Math.PI * 2, len = rad * (1.5 + Math.random() * 2.5);
+            for (var s = 1; s <= 4; s++) cx.lineTo(ax + Math.cos(ang) * len * s / 4 + (Math.random() - 0.5) * 10, ay + Math.sin(ang) * len * s / 4 + (Math.random() - 0.5) * 10);
+            cx.stroke();
+          }
+        }
+      }
+
+      // FIRE
+      if (t >= tFire && !S.fired) { S.fired = true; if (S.mine) strike(S.x); try { g.renderer.shake && g.renderer.shake(0.6); } catch (e) {} }
+      if (t >= tFire && t < tEnd + 300) {
+        var bt = (t - tFire) / T_BEAM, bwPx = Math.max(26, Math.abs(scr(S.x + BEAM_W / 2, 0).x - scr(S.x - BEAM_W / 2, 0).x) * 1.4);
+        var wNow = bwPx * (bt < 0.12 ? 1.6 : Math.max(0, 1.2 - bt * 1.1));
+        var top = gy + 2;
+        if (wNow > 0) {
+          cx.save();
+          var gl = cx.createLinearGradient(tg.x - wNow * 1.6, 0, tg.x + wNow * 1.6, 0);
+          gl.addColorStop(0, 'rgba(60,160,255,0)'); gl.addColorStop(0.32, 'rgba(90,190,255,0.28)'); gl.addColorStop(0.42, 'rgba(160,220,255,0.75)'); gl.addColorStop(0.5, 'rgba(235,250,255,1)'); gl.addColorStop(0.58, 'rgba(160,220,255,0.75)'); gl.addColorStop(0.68, 'rgba(90,190,255,0.28)'); gl.addColorStop(1, 'rgba(60,160,255,0)');
+          cx.fillStyle = gl; cx.fillRect(tg.x - wNow * 1.6, top, wNow * 3.2, tg.y - top);
+          cx.fillStyle = '#ffffff'; cx.fillRect(tg.x - wNow * 0.22, top, wNow * 0.44, tg.y - top);
+          cx.restore();
+        }
+        // flash + shockwave at impact
+        var fl = Math.max(0, 0.85 - bt * 2.5);
+        if (fl > 0) { cx.fillStyle = 'rgba(230,245,255,' + fl + ')'; cx.fillRect(0, 0, ov.width, H); }
+        cx.save(); cx.strokeStyle = 'rgba(200,240,255,' + Math.max(0, 1 - bt) + ')';
+        for (var q = 0; q < 3; q++) { cx.lineWidth = 4 - q; cx.beginPath(); cx.ellipse(tg.x, tg.y, (bt * 420 + q * 30) * (1 + q * 0.2), (bt * 70 + q * 6), 0, 0, 7); cx.stroke(); }
+        cx.restore();
+        if (bt < 0.6) for (var p = 0; p < 6; p++) S.sparks.push({ x: tg.x, y: tg.y, vx: (Math.random() - 0.5) * 18, vy: -Math.random() * 14, l: 1 });
+      }
+      // debris sparks
+      cx.save(); cx.fillStyle = '#e6f7ff';
+      S.sparks = S.sparks.filter(function (s) { s.x += s.vx; s.y += s.vy; s.vy += 0.7; s.l -= 0.025; if (s.l > 0) { cx.globalAlpha = s.l; cx.fillRect(s.x, s.y, 3, 3); } return s.l > 0; });
+      cx.restore();
+    }
+
+    /* ---------- aiming ---------- */
+    function unlocked() { try { return !!(W.BMC.special && W.BMC.special()); } catch (e) { return false; } }
+    function arm() {
+      if (!unlocked()) return;
+      if (siegeOn()) { toast('BM: No orbital strikes during Zombie Siege'); return; }
+      if (S) return;
+      aiming = !aiming; toast(aiming ? 'Orbital Railgun armed - click a target' : 'Orbital Railgun cancelled');
+    }
+    W.addEventListener('pointerdown', function (e) {
+      if (!aiming) return; var c = gameCanvas(); if (c && e.target !== c) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      aiming = false; if (e.button === 0) fire(ctl.wx); else toast('Orbital Railgun cancelled');
+    }, true);
+    W.addEventListener('keydown', function (e) {
+      var t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+      if (e.key === 'Escape' && aiming) { aiming = false; toast('Orbital Railgun cancelled'); e.stopImmediatePropagation(); return; }
+      if (e.shiftKey && (e.key === 'R' || e.key === 'r') && !e.ctrlKey && !e.metaKey && unlocked()) { e.preventDefault(); e.stopImmediatePropagation(); arm(); }
+    }, true);
+
+    /* ---------- overlay + panel button ---------- */
+    ov = D.createElement('canvas'); ov.id = 'bmrg-ov';
+    ov.style.cssText = 'position:fixed;pointer-events:none';
+    var gc = gameCanvas(); if (gc && gc.parentNode) gc.parentNode.insertBefore(ov, gc.nextSibling); else D.body.appendChild(ov);
+    var bd = D.querySelector('#bmc .bd'), sec = D.createElement('div');
+    sec.id = 'bmrg-sec'; sec.style.display = unlocked() ? '' : 'none';
+    W.addEventListener('bmc-special', function () { sec.style.display = ''; });
+    sec.innerHTML = '<h4>ABILITIES</h4><button data-rg>Orbital Railgun</button><div class="mut">Shift+R, then click a target</div>';
+    bd.insertBefore(sec, bd.children[2] || null);
+    sec.querySelector('[data-rg]').onclick = arm;
+    W.requestAnimationFrame(frame);
+
+    W.BMRG = { arm: arm, fire: function (x) { if (unlocked()) fire(x); }, strike: strike, play: play };
   }
   boot();
 })();
