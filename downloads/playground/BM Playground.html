@@ -1684,6 +1684,27 @@
   }, true);
   setInterval(ensureRow, 1000);
 
+
+  /* ---------- no copying / saving / loading Lumen without his code ---------- */
+  function unlocked() { return mode.found; }
+  function hasLumen(ents) { return (ents || []).some(function (e) { return e && e.def && e.def.id === ID; }); }
+  function snapHasLumen(sn) { return !!(sn && sn.entities && sn.entities.some(function (e) { return e && e.def === ID; })); }
+  var NO = 'Lumen is locked: enter his code in Settings > Secrets first';
+  function guard() {
+    var c = bp.controls; if (!c || c.__lumGuard) return; c.__lumGuard = true;
+    var withA = function (e) { try { return c.withAttached(e); } catch (er) { return e; } };
+    var wrap = function (obj, name, test) {
+      var f = obj && obj[name]; if (typeof f !== 'function') return;
+      obj[name] = function () { if (!unlocked() && test.apply(this, arguments)) { toast(NO); return name === 'place_' ? [] : undefined; } return f.apply(this, arguments); };
+    };
+    wrap(c, 'copy', function (e) { return hasLumen(withA(e || [])); });
+    wrap(c, 'duplicate', function (e) { return hasLumen(withA(e || [])); });
+    if (c.arrange) wrap(c.arrange, 'duplicateMirrored', function (e) { return hasLumen(withA(e || [])); });
+    if (c.ui) wrap(c.ui, 'saveContraption', function (e) { return hasLumen(e); });
+    if (c.placer) wrap(c.placer, 'place_', function (sn) { return snapHasLumen(sn); });
+    if (!unlocked() && c.clipboard && snapHasLumen(c.clipboard)) c.clipboard = null;
+  }
+
   /* ---------- the definition ---------- */
   function previewCanvas() {
     var base = H.preview(); var c = D.createElement('canvas'); c.width = base.width; c.height = base.height;
@@ -1877,6 +1898,7 @@
     if (!W.BP_REGISTER || !W.bp || !bp.ITEMS || !bp.getItem || !bp.getItem('human') || !bp.game || !bp.game.preStepHandlers) return setTimeout(boot, 300);
     register();
     bp.game.preStepHandlers.push(step);
+    guard(); setInterval(guard, 1500);
     W.requestAnimationFrame(frame);
     W.BMLumen = { def: DEF };
   }
@@ -1888,7 +1910,7 @@
 /* BM Playground update checker: asks glassifying.github.io/bm-version.json if there's a newer build. Only reads a version number; never downloads code. */
 (function () {
   var W = window, D = document;
-  var BUILD = '1.8';                                               // this file's version
+  var BUILD = '1.9';                                               // this file's version
   var URL_ = 'https://glassifying.github.io/bm-version.json';
   var SITE = 'https://glassifying.github.io/';
   var SKIP = 'bm-update-skip';

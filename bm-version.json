@@ -1,5 +1,5 @@
 {
-  "version": "1.8",
-  "date": "2026-12-16",
-  "notes": "Lumen (secret character), BM-01 Orbital Railgun contraption, update checker."
+  "version": "1.9",
+  "date": "2026-12-17",
+  "notes": "Lumen can't be copied, duplicated, saved as a contraption or loaded from one without his code."
 }
