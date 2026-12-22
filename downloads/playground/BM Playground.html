@@ -39,7 +39,7 @@
    ===================================================================== */
 (function () {
   'use strict';
-  var VERSION = '1.6';
+  var VERSION = '2.0';
 
   function findGame() {
     if (window.bp && window.bp.game) return window;
@@ -1910,7 +1910,7 @@
 /* BM Playground update checker: asks glassifying.github.io/bm-version.json if there's a newer build. Only reads a version number; never downloads code. */
 (function () {
   var W = window, D = document;
-  var BUILD = '1.9';                                               // this file's version
+  var BUILD = '2.0';                                               // this file's version
   var URL_ = 'https://glassifying.github.io/bm-version.json';
   var SITE = 'https://glassifying.github.io/';
   var SKIP = 'bm-update-skip';
@@ -1986,6 +1986,484 @@
 
   W.BMUpdate = { build: BUILD, check: function () { return check(true); } };
   setTimeout(function () { check(false); }, 4000);
+})();
+
+</script>
+<script>
+/* BM Client: Auto clear. When you're the host (or alone) and the game stays laggy, it clears the scene for you. Toggle in the BM Client panel. */
+(function () {
+  var W = window, D = document;
+  var KEY = 'bmc-autoclear';
+  var LAG_FPS = 20, LAG_SIM = 0.55;   // laggy = under 20 fps, or physics running under 55% speed
+  var LAG_FOR = 5, WARN = 3, COOL = 12; // seconds: lag before warning, warning countdown, rest after a clear
+
+  function ls(k, v) { try { if (v === undefined) return W.localStorage.getItem(k); W.localStorage.setItem(k, v); } catch (e) { return null; } }
+  var on = ls(KEY) === '1';
+  var lagT = 0, warnT = -1, coolT = 0, last = 0, box = null, cb = null, stat = null;
+
+  function guest() { var n = bp.game && bp.game.net; return !!(n && (n.guest === true || (n.role && n.role.guest))); }
+  function toast(t) { try { bp.ui.toast(t); } catch (e) {} }
+  function laggy() { var g = bp.game; if (!g || g.paused) return false; return (g.fps || 60) < LAG_FPS || (g.simRate || 1) < LAG_SIM; }
+
+  function banner(t) {
+    if (!t) { if (box) { box.remove(); box = null; } return; }
+    if (!box) {
+      box = D.createElement('div');
+      box.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:99999;background:#1a1612;color:#f5e9cc;border:1px solid #6b4a2f;border-left:4px solid #c9682f;padding:8px 12px;font:13px system-ui,Segoe UI,Arial,sans-serif;border-radius:5px';
+      D.body.appendChild(box);
+      box.onclick = function () { warnT = -1; lagT = 0; coolT = COOL; banner(null); toast('Auto clear cancelled'); };
+      box.title = 'Click to cancel';
+    }
+    box.textContent = t;
+  }
+
+  function tick() {
+    var now = performance.now() / 1000, dt = last ? Math.min(1, now - last) : 0; last = now;
+    var g = bp.game, isG = guest();
+    if (stat) stat.textContent = isG ? 'Only the host can auto clear. You are a guest.'
+      : on ? ('Watching for lag · fps ' + Math.round(g.fps || 0) + (g.simRate < 0.98 ? ' · physics ' + Math.round(g.simRate * 100) + '%' : '')) : 'Off';
+    if (!on || isG) { lagT = 0; if (warnT >= 0) { warnT = -1; banner(null); } return; }
+    if (coolT > 0) { coolT -= dt; return; }
+    var bad = laggy();
+    if (warnT >= 0) {
+      if (!bad) { warnT = -1; lagT = 0; banner(null); toast('Lag went away, auto clear stopped'); return; }
+      warnT -= dt;
+      if (warnT <= 0) {
+        warnT = -1; banner(null); lagT = 0; coolT = COOL;
+        try { bp.controls.clearScene('Auto clear'); } catch (e) {}
+        toast('Auto clear: the game was too laggy, so everything was cleared (Ctrl+Z brings it back)');
+      } else banner('Too laggy: clearing everything in ' + Math.ceil(warnT) + '… (click to cancel)');
+      return;
+    }
+    lagT = bad ? lagT + dt : Math.max(0, lagT - dt * 2);
+    if (lagT >= LAG_FOR) { warnT = WARN; banner('Too laggy: clearing everything in ' + WARN + '… (click to cancel)'); }
+  }
+
+  function addPanel() {
+    var bd = D.querySelector('#bmc .bd'); if (!bd || D.getElementById('bmac-sec')) return !!bd;
+    var sec = D.createElement('div'); sec.id = 'bmac-sec';
+    sec.innerHTML = '<h4>HOST</h4><label><input type="checkbox" id="bmac-on">Auto clear when laggy</label>' +
+      '<div class="mut">Clears everything if the game stays under ' + LAG_FPS + ' fps for ' + LAG_FOR + ' s (you get ' + WARN + ' s to cancel).</div>' +
+      '<div class="mut" id="bmac-stat"></div>';
+    var tools = [].find.call(bd.querySelectorAll('h4'), function (h) { return /^TOOLS/.test(h.textContent); });
+    bd.insertBefore(sec, tools || null);
+    cb = sec.querySelector('#bmac-on'); stat = sec.querySelector('#bmac-stat'); cb.checked = on;
+    cb.onchange = function () { on = cb.checked; ls(KEY, on ? '1' : '0'); lagT = 0; warnT = -1; banner(null); toast('Auto clear ' + (on ? 'on' : 'off')); };
+    return true;
+  }
+
+  function boot() {
+    if (!W.bp || !bp.game || !bp.controls) return setTimeout(boot, 400);
+    (function tryPanel() { if (!addPanel()) setTimeout(tryPanel, 500); })();
+    setInterval(tick, 250);
+    W.BMAutoClear = { get on() { return on; }, set on(v) { on = !!v; ls(KEY, on ? '1' : '0'); if (cb) cb.checked = on; } };
+  }
+  boot();
+})();
+
+</script>
+<script>
+/* Kairo — an original energy fighter for BM Playground.
+   Peaceful until someone attacks him (or you set him on someone). Then: energy beam, teleport, flight,
+   a giant sky orb for far-away targets, and a power-up when his energy runs low.
+   Nothing hurts him except the Orbital Railgun. */
+(function () {
+  var W = window, D = document;
+  var ID = 'kairo';
+  var KI_MAX = 4000, KI_REGEN = 60;          // his own health meter; damage drains it, he can't die from it
+  var RAIL = 1e5;                            // a hit this big is the Orbital Railgun: the only thing that kills him
+  var BEAM_CD = 2.6, BEAM_CHARGE = 0.75, BEAM_MIN = 3.5, BEAM_MAX = 28;
+  var ORB_CD = 14, ORB_MIN = 28, ORB_MAX = 140, ORB_GROW = 2.2, ORB_FLY = 1.1;
+  var TP_CD = 4.5;
+  var POWER_AT = 0.3, POWER_TIME = 25, POWER_CD = 45;
+  var LOOK = {   // dark slate gi, crimson sash, deep red hair
+    skin:  [0x8a5a3c, 0xa46e4b, 0xbd845d, 0xd39b73, 0xe6b48d],
+    hair:  [0x3a0d10, 0x531418, 0x6e1c20, 0x8a262a, 0xa33337],
+    shirt: [0x1d2228, 0x262c33, 0x313840, 0x3d454f, 0x4b545f],
+    pants: [0x1a1e23, 0x22272d, 0x2c3239, 0x373e46, 0x434b55],
+    shoes: [0x111315, 0x181b1e, 0x202327, 0x292d32, 0x33383e],
+    belt:  [0x6b1216, 0x861a1f, 0xa12328, 0xb93034, 0xcf4246]
+  };
+  var HA = null, BASE = null, H = null, DEF = null;
+
+  function ground(x) { try { return bp.game.env.standAt(x, 1e4); } catch (e) { return 0; } }
+  function living(e) { return e && !e.destroyed && e.alive === true && e.order && e.def; }
+  function center(e) { var L = e.limbs && (e.limbs.get('upperTorso') || e.limbs.get('body')); return (L && !L.gone && L.part) || e.parts.find(function (p) { return !p.destroyed; }); }
+  function handOf(h) { var L = h.limbs.get('handF'); return (L && !L.gone && L.part) || center(h); }
+  function toast(t) { try { bp.ui.toast(t); } catch (e) {} }
+
+  function learn(game, x, y, opt) {
+    if (HA) return;
+    var p = H.create(game, x, y - 500, opt || {});
+    HA = p.constructor; BASE = p.variant;
+    try { p.destroy(); } catch (e) {}
+  }
+  function variant() {
+    var v = {}; for (var k in BASE) v[k] = BASE[k];
+    v.skin = LOOK; v.skinKey = 'kairo'; v.toughness = 1; v.grit = 20;
+    return v;
+  }
+
+  /* ---------- invincible except to the railgun ---------- */
+  function shield(h) {
+    var S = h.kairo;
+    function railed() { return S.railT > 0; }
+    ['damage', 'injure'].forEach(function (name) {
+      var f = h[name]; if (typeof f !== 'function') return;
+      h[name] = function (part, amt) {
+        var a = +amt || 0;
+        if (a >= RAIL && name === 'damage') { S.railT = 0.8; S.lethal = true; }   // injure() also gets big blast jolts: those don't count
+        if (railed()) return f.apply(h, arguments);
+        if (a > 0) hurt(h, Math.min(a, 1500));
+      };
+    });
+    var die = h.die;                         // nothing kills him unless the railgun hit him
+    h.die = function () { if (S.lethal || railed()) return die.apply(h, arguments); };
+    var ob = h.onBullet;                     // spot railgun bullets (instant-kill hits come through here)
+    if (typeof ob === 'function') h.onBullet = function () {
+      for (var i = 0; i < arguments.length; i++) { var v = arguments[i];
+        if ((typeof v === 'number' && v >= RAIL) || (v && typeof v === 'object' && (+v.damage >= RAIL || (v.gun && +v.gun.damage >= RAIL)))) { S.railT = 0.8; S.lethal = true; } }
+      return ob.apply(h, arguments);
+    };
+    ['slice', 'sever', 'gib', 'addWound', 'addBleedTo', 'bleed'].forEach(function (name) {
+      var f = h[name]; if (typeof f !== 'function') return;
+      h[name] = function (part, amt) {
+        if (name === 'slice' && +amt >= RAIL) { S.railT = 0.8; S.lethal = true; }
+        if (railed()) return f.apply(h, arguments);
+        if (name === 'slice' && +amt > 0) hurt(h, Math.min(+amt, 1500));
+      };
+    });
+  }
+  function hurt(h, a) {
+    var S = h.kairo; S.ki = Math.max(1, S.ki - a); S.hitT = performance.now();
+    if (!S.power && S.powerCd <= 0 && S.ki < KI_MAX * POWER_AT) powerUp(h);
+  }
+  function mend(h) {                         // keep the body whole every step
+    h.order.forEach(function (L) { if (L.gone) return; var p = L.part; if (p.hp < p.maxHp) p.hp = p.maxHp; if (p.burning) p.burning = 0; if (p.temp > 60) p.temp = 30; });
+    h.blood = 100; h.pain = 0; h.shock = 0; if (h.consciousness < 1) h.consciousness = 1; h.lifeDose = 0;
+  }
+  function powerUp(h) {
+    var S = h.kairo; S.power = POWER_TIME; S.powerCd = POWER_CD; S.ki = KI_MAX; S.burst = performance.now(); S.powerFlash = performance.now();
+    toast('Kairo powered up!');
+  }
+
+  /* ---------- placing real game weapons for his attacks (the same way the railgun does) ---------- */
+  function placeSnap(snap, label) {
+    var c = bp.controls, list = c.placer.place_(snap, label, { x: 0, y: 0 }) || [];
+    list.forEach(function (e, i) { var sp = snap.entities[i] && snap.entities[i].parts[0]; if (sp && e.main && e.main.teleport) e.main.teleport(sp.x, sp.y, sp.a || 0); if (e.setFrozen) e.setFrozen(true); });
+    try { c.clearSelection(); } catch (e) {}
+    list.forEach(function (e) { try { if (e.activatable && !e.destroyed) e.activate(); } catch (x) {} });
+    setTimeout(function () { var gone = list.filter(function (e) { return !e.destroyed && e.def && e.def.id === 'sniper'; }); if (gone.length) try { c.deleteEntities(gone); } catch (x) {} }, 160);
+    return list;
+  }
+  function part(x, y, a) { return { x: x, y: y, a: a || 0, vx: 0, vy: 0, av: 0, frozen: true }; }
+  function fireBeam(h, tx, ty) {
+    var S = h.kairo, o = handOf(h), dx = tx - o.x, dy = ty - o.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d, a = Math.atan2(dy, dx);
+    var dmg = S.power ? 300 : 300, n = S.power ? 4 : 2, ents = [];
+    for (var i = 0; i < n; i++) {
+      var off = (i - (n - 1) / 2) * 0.12;
+      ents.push({ def: 'sniper', flip: false, parts: [part(o.x + ux * 1.3 - uy * off, o.y + uy * 1.3 + ux * off, a)], extra: { gun: { damage: S.power ? 2500 : 900, energy: 20000, recoil: 0 } } });
+    }
+    placeSnap({ entities: ents, connections: [] }, 'Kairo beam');
+    S.beam = { t: performance.now(), x0: o.x + ux * 0.4, y0: o.y + uy * 0.4, x1: o.x + ux * 60, y1: o.y + uy * 60 };
+  }
+  function orbStrike(x) {
+    var y = ground(x) + 14, ents = [];
+    for (var i = 0; i < 7; i++) ents.push({ def: 'sniper', flip: false, parts: [part(x - 1.5 + i * 0.5, y + (i % 3) * 0.4, -Math.PI / 2)], extra: { gun: { damage: 30000, energy: 2e6, recoil: 0 } } });
+    ents.push({ def: 'c4', flip: false, parts: [part(x, ground(x) + 0.3, 0)] });
+    placeSnap({ entities: ents, connections: [] }, 'Kairo orb');
+  }
+
+  /* ---------- moves ---------- */
+  function kipUp(h) {
+    var torso = h.limbs.get('upperTorso'); if (!torso || torso.gone) return;
+    var fr = h.variant.frame, f = h.flipped ? -1 : 1, x = torso.part.x, d = 1 / 32;
+    var gy = (h.kairo.fly ? torso.part.y - (54 - fr.midY) * d * 0 : ground(x) + DEF.halfHeight + 0.04);
+    h.order.forEach(function (L) {
+      if (L.gone || !L.attached) return; var sp = L.spec;
+      try { L.part.teleport(x + sp.cx * f * d, gy + (sp.cy - fr.midY) * d, 0); L.part.body.setLinvel({ x: 0, y: 0 }, true); L.part.body.setAngvel(0, true); } catch (e) {}
+    });
+    try { h.rouse(); h.setState('stand'); } catch (e) {}
+  }
+  function hover(h, tx, ty, speed, dt) {     // fly toward a point, staying upright
+    var me = center(h), dx = tx - me.x, dy = ty - me.y, d = Math.hypot(dx, dy);
+    var s = Math.min(speed, d * 4), vx = d > 0.05 ? dx / d * s : 0, vy = d > 0.05 ? dy / d * s : 0;
+    if (Math.abs(dx) > 0.3) { var want0 = dx > 0; if (!!want0 === !!h.flipped) { try { h.flip && h.flip(); } catch (e) {} } }
+    pose(h, vx, vy);
+    if (Math.abs(dx) > 0.3) { var want = dx > 0; if (!!want === !!h.flipped) { try { h.flip && h.flip(); } catch (e) {} } }
+    h.kairo.trail.push({ x: me.x, y: me.y, t: performance.now() });
+  }
+  function pose(h, vx, vy) {                 // hold a stiff upright flying pose (no limp ragdoll in the air)
+    var torso = h.limbs.get('upperTorso'); if (!torso || torso.gone) { try { h.setVelocity(vx, vy); } catch (e) {} return; }
+    var fr = h.variant.frame, f = h.flipped ? -1 : 1, d = 1 / 32, sp0 = torso.spec;
+    var ox = torso.part.x - sp0.cx * f * d + vx / 120, oy = torso.part.y - (sp0.cy - fr.midY) * d + vy / 120;
+    h.order.forEach(function (L) {
+      if (L.gone || !L.attached) return; var sp = L.spec;
+      try { L.part.teleport(ox + sp.cx * f * d, oy + (sp.cy - fr.midY) * d, 0); L.part.body.setLinvel({ x: vx, y: vy }, true); L.part.body.setAngvel(0, true); } catch (e) {}
+    });
+  }
+  function teleport(h, tx) {
+    var me = center(h), from = { x: me.x, y: me.y };
+    var gy0 = ground(me.x), gy1 = ground(tx);
+    try { h.translate(tx - me.x, (gy1 - gy0) + (h.kairo.fly ? 0 : 0.05)); h.setVelocity(0, 0); } catch (e) {}
+    h.kairo.tp = { t: performance.now(), x0: from.x, y0: from.y, x1: tx, y1: gy1 + 1 };
+  }
+
+  /* ---------- brain ---------- */
+  function think(h, dt) {
+    var S = h.kairo, g = h.game;
+    if (S.lethal) {                          // railgun: let it through, then he's done
+      S.railT -= dt;
+      if (S.railT <= 0) { S.dead = true; try { if (h.alive) h.die(); } catch (e) {} S.lethal = false; }
+      return;
+    }
+    if (S.dead || !h.alive) return;
+    if (!S.shielded) { S.shielded = true; shield(h); }
+    mend(h);
+    S.ki = Math.min(KI_MAX, S.ki + KI_REGEN * dt);
+    S.beamCd -= dt; S.orbCd -= dt; S.tpCd -= dt; S.powerCd -= dt;
+    if (S.power > 0) { S.power -= dt; if (S.power <= 0) S.power = 0; }
+    var fast = S.power ? 0.5 : 1;
+    var me = center(h); if (!me) return;
+    if (me.frozen || (h.isGrabbed && h.isGrabbed())) { S.fly = null; S.charge = null; S.orb = null; return; }
+
+    // he only fights someone who is fighting him, or someone you set him on
+    if (living(h.foe) && h.foe !== h) S.target = h.foe;           // remember who he's fighting: the base AI forgets far-away foes
+    if (S.target && (!living(S.target) || S.target === h)) S.target = null;
+    if (S.target) { var tq = center(S.target); if (!tq || Math.hypot(tq.x - me.x, tq.y - me.y) > ORB_MAX * 1.3) S.target = null; }
+    var foe = S.target;
+    if (foe && h.foe !== foe && living(foe)) { try { h.fight(foe, false); } catch (e) {} }
+    if (!foe) { S.fly = null; S.charge = null; S.mode = null; if (S.orb && S.orb.stage < 1) S.orb = null; }
+
+    // get back up instantly if knocked over (unless flying on purpose)
+    if (!S.fly && (h.state === 'down' || h.state === 'getup')) { S.downT = (S.downT || 0) + dt; if (S.downT > 0.3) { S.downT = 0; kipUp(h); } } else S.downT = 0;
+
+    // the giant orb: rise up, grow it, throw it, it lands on the target
+    if (S.orb) {
+      var O = S.orb; O.t += dt;
+      if (O.stage === 0) {                   // rising + charging overhead
+        hover(h, O.hx, O.hy, 9, dt);
+        O.ox = me.x; O.oy = me.y + 2.4 + O.t * 0.8; O.r = 0.3 + Math.min(1, O.t / (ORB_GROW * fast)) * 3.2;
+        if (foe) { var tp0 = center(foe); O.tx = tp0.x; }
+        if (O.t >= ORB_GROW * fast) { O.stage = 1; O.t = 0; O.sx = O.ox; O.sy = O.oy; }
+        return;
+      }
+      if (O.stage === 1) {                   // flying to the target
+        hover(h, O.hx, O.hy, 6, dt);
+        var k = Math.min(1, O.t / ORB_FLY), gyT = ground(O.tx);
+        O.ox = O.sx + (O.tx - O.sx) * k; O.oy = O.sy + ((gyT + 0.8) - O.sy) * (k * k);
+        if (k >= 1) { O.stage = 2; O.t = 0; orbStrike(O.tx); S.boom = { t: performance.now(), x: O.tx, y: gyT + 1, r: O.r }; }
+        return;
+      }
+      S.orb = null; S.fly = null; S.mode = null; S.orbCd = ORB_CD * fast; return;
+    }
+    if (!foe) return;
+
+    var tp = center(foe), dx = tp.x - me.x, dy = tp.y - me.y, dist = Math.hypot(dx, dy);
+    if (Math.abs(dx) > 0.3) { var face = dx > 0; if (!!face === !!h.flipped) { try { h.flip && h.flip(); } catch (e) {} } }
+
+    if (dist > ORB_MIN && dist < ORB_MAX && S.orbCd <= 0 && !S.mode) {      // far away: the giant orb
+      S.orb = { stage: 0, t: 0, hx: me.x, hy: me.y + 4, tx: tp.x, ox: me.x, oy: me.y + 2, r: 0.3 }; S.charge = null; S.fly = { x: me.x, y: me.y + 4, t: 9 };
+      return;
+    }
+    if (dist >= 26 && S.tpCd <= 0 && !S.mode) { teleport(h, tp.x - Math.sign(dx || 1) * 9); S.tpCd = TP_CD * fast; return; }   // close the gap
+
+    // the fighting loop, all in the air: back off -> wind up -> rush in and hit -> back off again
+    if (!S.mode) { S.mode = 'back'; S.mt = 0; S.side = dx > 0 ? -1 : 1; }
+    S.mt += dt; S.fly = S.fly || { x: me.x, y: me.y, t: 1 }; S.fly.t = 1;
+    var gy = ground(tp.x), air = Math.max(tp.y + 0.6, gy + 1.6);
+    if (S.mode === 'back') {
+      var bx = tp.x + S.side * (8 + (S.power ? 1 : 0)), by = Math.max(air + 0.8, ground(bx) + 2);
+      hover(h, bx, by, S.power ? 18 : 13, dt);
+      if (Math.hypot(bx - me.x, by - me.y) < 1.2 || S.mt > 1.6) { S.mode = 'wind'; S.mt = 0; S.beamNow = S.beamCd <= 0 && Math.random() < 0.45; }
+    } else if (S.mode === 'wind') {
+      hover(h, me.x, me.y, 3, dt);
+      if (S.beamNow) { if (!S.charge) S.charge = { t: 0 }; S.charge.t += dt; }
+      if (S.mt > (S.power ? 0.25 : 0.4)) { S.mode = 'rush'; S.mt = 0; S.hit = false; }
+    } else if (S.mode === 'rush') {
+      if (S.charge && S.mt === dt) {}
+      if (S.charge) { S.charge.t += dt; if (S.charge.t >= BEAM_CHARGE * (S.power ? 0.6 : 1) * 0.6) { fireBeam(h, tp.x, tp.y); S.charge = null; S.beamCd = BEAM_CD * fast; } }
+      hover(h, tp.x - Math.sign(dx || 1) * 0.6, tp.y, S.power ? 30 : 24, dt);
+      if (!S.hit && dist < 1.5) { S.hit = true; strike(h, foe, dx, dist); }
+      if (S.hit || S.mt > 1.1) { S.mode = 'back'; S.mt = 0; S.side = Math.random() < 0.7 ? (dx > 0 ? -1 : 1) : (dx > 0 ? 1 : -1); S.charge = null; }
+    }
+    if (S.mode !== 'rush' && dist > 5 && dist < 24 && S.tpCd <= 0 && Math.random() < dt * 0.15) { teleport(h, tp.x - Math.sign(dx || 1) * 1.6); S.tpCd = TP_CD * fast; S.mode = 'rush'; S.mt = 0; S.hit = false; }
+  }
+
+  function strike(h, foe, dx, dist) {        // the hit when he flies into someone
+    var S = h.kairo, L = foe.limbs && (foe.limbs.get(Math.random() < 0.4 ? 'head' : 'upperTorso') || foe.limbs.get('upperTorso'));
+    var p = L && !L.gone ? L.part : center(foe), dir = { x: Math.sign(dx || 1), y: 0.25 }, dmg = S.power ? 220 : 120;
+    try { if (L && typeof foe.slice === 'function') foe.slice(p, dmg, { x: p.x, y: p.y }, dir, 6, null); else if (typeof foe.damage === 'function') foe.damage(p, dmg); } catch (e) {}
+    try { if (foe.setVelocity) foe.setVelocity(dir.x * (S.power ? 16 : 11), 4); } catch (e) {}
+    S.punch = { t: performance.now(), x: p.x, y: p.y };
+  }
+
+  function step(dt) {
+    var g = bp.game; if (!g) return;
+    for (var i = 0; i < g.entities.length; i++) { var e = g.entities[i]; if (e.kairo && !e.destroyed) { try { think(e, dt); } catch (err) { if (!W.__kaiErr) { W.__kaiErr = 1; console.warn('Kairo', err); } } } }
+  }
+
+  /* ---------- effects ---------- */
+  var ov = null;
+  function gameCanvas() { var g = bp.game; return (g.renderer && (g.renderer.canvas || g.renderer.cv)) || D.querySelector('canvas'); }
+  function frame() {
+    W.requestAnimationFrame(frame);
+    var g = bp.game, c = gameCanvas(); if (!g || !c) return;
+    if (!ov) { ov = D.createElement('canvas'); ov.style.cssText = 'position:fixed;pointer-events:none;z-index:5'; c.parentNode ? c.parentNode.insertBefore(ov, c.nextSibling) : D.body.appendChild(ov); }
+    var b = c.getBoundingClientRect();
+    if (ov.width !== Math.round(b.width) || ov.height !== Math.round(b.height)) { ov.width = Math.round(b.width); ov.height = Math.round(b.height); }
+    ov.style.left = b.left + 'px'; ov.style.top = b.top + 'px'; ov.style.width = b.width + 'px'; ov.style.height = b.height + 'px';
+    var cx = ov.getContext('2d'); cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, ov.width, ov.height);
+    var R = g.renderer, sc = ov.width / (b.width || ov.width), z = R.zoom * sc, now = performance.now();
+    function scr(x, y) { var p = R.worldToScreen(x, y); return { x: p.x * sc, y: p.y * sc }; }
+    function glow(x, y, r, inner, outer) { var s = scr(x, y), rr = r * z, gr = cx.createRadialGradient(s.x, s.y, 0, s.x, s.y, rr); gr.addColorStop(0, inner); gr.addColorStop(1, outer); cx.fillStyle = gr; cx.beginPath(); cx.arc(s.x, s.y, rr, 0, 7); cx.fill(); }
+    cx.globalCompositeOperation = 'lighter';
+    g.entities.forEach(function (h) {
+      if (!h.kairo || h.destroyed) return;
+      var S = h.kairo, alive = h.alive && !S.dead, me = center(h); if (!me) return;
+      var pw = S.power > 0, col = pw ? '255,200,40' : '255,225,90', bcol = pw ? '255,170,60' : '120,220,255';
+      // aura while fighting, flying or powered up
+      if (alive) {
+        var fighting = pw || S.fly || S.charge || S.orb || living(S.target), pulse = (fighting ? 1 : 0.55) * (0.75 + Math.sin(now / (fighting ? 90 : 300)) * 0.25);
+        h.order.forEach(function (L) { if (!L.gone) glow(L.part.x, L.part.y, Math.max(L.part.w, L.part.h) / 32 * (pw ? 1.5 : 1.1), 'rgba(' + col + ',' + (0.22 * pulse) + ')', 'rgba(' + col + ',0)'); });
+        if (pw) glow(me.x, me.y + 0.2, 2.4, 'rgba(255,220,80,' + 0.2 * pulse + ')', 'rgba(255,180,40,0)');
+      }
+      if (S.powerFlash && now - S.powerFlash < 500) { var k0 = (now - S.powerFlash) / 500; glow(me.x, me.y, 1 + k0 * 6, 'rgba(255,250,210,' + (1 - k0) + ')', 'rgba(255,200,40,0)'); }
+      // charging ball in the hand
+      if (S.charge && alive) { var hp = handOf(h), k1 = Math.min(1, S.charge.t / BEAM_CHARGE); glow(hp.x, hp.y, 0.25 + k1 * 0.6, 'rgba(240,250,255,0.95)', 'rgba(' + bcol + ',0)'); }
+      // the beam
+      if (S.beam && now - S.beam.t < 420) {
+        var k2 = (now - S.beam.t) / 420, a = scr(S.beam.x0, S.beam.y0), e2 = scr(S.beam.x1, S.beam.y1), w = z * (pw ? 0.9 : 0.6) * (1 - k2 * 0.7);
+        cx.lineCap = 'round';
+        cx.strokeStyle = 'rgba(' + bcol + ',' + (0.45 * (1 - k2)) + ')'; cx.lineWidth = w * 2.2; cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(e2.x, e2.y); cx.stroke();
+        cx.strokeStyle = 'rgba(255,255,255,' + (0.95 * (1 - k2)) + ')'; cx.lineWidth = w * 0.8; cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(e2.x, e2.y); cx.stroke();
+      }
+      // the orb
+      if (S.orb && S.orb.stage < 2) {
+        var O = S.orb, sp = Math.sin(now / 70) * 0.05;
+        glow(O.ox, O.oy, O.r * 1.6, 'rgba(' + bcol + ',0.35)', 'rgba(' + bcol + ',0)');
+        glow(O.ox, O.oy, O.r * (1 + sp), 'rgba(235,250,255,0.95)', 'rgba(' + bcol + ',0.25)');
+      }
+      if (S.boom && now - S.boom.t < 700) { var k3 = (now - S.boom.t) / 700; glow(S.boom.x, S.boom.y, S.boom.r * (1 + k3 * 3), 'rgba(255,255,255,' + (1 - k3) + ')', 'rgba(' + col + ',0)'); }
+      if (S.punch && now - S.punch.t < 220) { var k6 = (now - S.punch.t) / 220; glow(S.punch.x, S.punch.y, 0.4 + k6 * 1.2, 'rgba(255,255,230,' + (1 - k6) + ')', 'rgba(' + col + ',0)'); }
+      // teleport flash
+      if (S.tp && now - S.tp.t < 300) { var k4 = (now - S.tp.t) / 300; glow(S.tp.x0, S.tp.y0, 0.6 + k4 * 1.5, 'rgba(' + col + ',' + (1 - k4) + ')', 'rgba(' + col + ',0)'); glow(S.tp.x1, S.tp.y1, 1.8 - k4 * 1.2, 'rgba(255,255,255,' + (1 - k4) + ')', 'rgba(' + col + ',0)'); }
+      // flight trail
+      S.trail = S.trail.filter(function (t) { return now - t.t < 300; });
+      for (var i = 1; i < S.trail.length; i++) { var p0 = scr(S.trail[i - 1].x, S.trail[i - 1].y), p1 = scr(S.trail[i].x, S.trail[i].y), k5 = 1 - (now - S.trail[i].t) / 300;
+        cx.strokeStyle = 'rgba(' + col + ',' + 0.5 * k5 + ')'; cx.lineWidth = z * 0.4 * k5 + 1; cx.beginPath(); cx.moveTo(p0.x, p0.y); cx.lineTo(p1.x, p1.y); cx.stroke(); }
+      // energy bar over his head when he's been hit
+      if (alive && S.hitT && now - S.hitT < 2500) {
+        var hd = h.limbs.get('head'), hpP = hd && !hd.gone ? hd.part : me, s2 = scr(hpP.x, hpP.y + 0.55), bw = z * 1.1;
+        cx.globalCompositeOperation = 'source-over';
+        cx.fillStyle = 'rgba(0,0,0,0.55)'; cx.fillRect(s2.x - bw / 2, s2.y, bw, 4);
+        cx.fillStyle = pw ? '#ffc23d' : '#ffe15a'; cx.fillRect(s2.x - bw / 2, s2.y, bw * S.ki / KI_MAX, 4);
+        cx.globalCompositeOperation = 'lighter';
+      }
+    });
+    cx.globalCompositeOperation = 'source-over';
+  }
+
+
+  /* ---------- secret: Kairo needs his code (Settings > Secrets) to show up, be copied, saved or loaded ---------- */
+  var KF = 'bm-kairo-found', KO = 'bm-kairo-mode', CODE = 1730636213;
+  function ls(k, v) { try { if (v === undefined) return W.localStorage.getItem(k); W.localStorage.setItem(k, v); } catch (e) { return null; } }
+  var mode = { get found() { return ls(KF) === '1'; }, set found(v) { ls(KF, v ? '1' : '0'); }, get on() { return ls(KO) === '1'; }, set on(v) { ls(KO, v ? '1' : '0'); } };
+  function hash(str) { var x = 0x811c9dc5; for (var i = 0; i < str.length; i++) { x ^= str.charCodeAt(i); x = Math.imul(x, 0x01000193) >>> 0; } return x; }
+  function refresh() { try { bp.ui.renderItems(); } catch (e) {} }
+  var row = null;
+  function ensureRow() {
+    var code = D.querySelector('.set-code'); if (!code) return null;
+    if (row && row.isConnected) return row;
+    var codeRow = code.closest('.set-row'); if (!codeRow) return null;
+    row = D.createElement('label'); row.className = 'set-row' + (mode.found ? '' : ' hidden');
+    row.title = 'Kairo: energy fighter. On, he is in the toybox under Characters';
+    var sp = D.createElement('span'); sp.textContent = 'Kairo mode';
+    var cb = D.createElement('input'); cb.type = 'checkbox'; cb.checked = mode.on;
+    cb.onchange = function () { mode.on = cb.checked; refresh(); };
+    row.appendChild(sp); row.appendChild(cb);
+    var last = codeRow; while (last.nextElementSibling && last.nextElementSibling.classList.contains('set-row') && /mode/i.test(last.nextElementSibling.textContent)) last = last.nextElementSibling;
+    last.parentNode.insertBefore(row, last.nextSibling);
+    return row;
+  }
+  function found() {
+    var r = ensureRow(), first = !mode.found; mode.found = true; mode.on = true;
+    if (r) { r.classList.remove('hidden'); r.querySelector('input').checked = true; }
+    refresh(); toast(first ? 'Found a secret: Kairo is in Characters' : 'Kairo mode on');
+  }
+  D.addEventListener('input', function (e) {
+    var t = e.target; if (!t || !t.classList || !t.classList.contains('set-code')) return;
+    if (hash(t.value.trim().toLowerCase()) === CODE) { t.value = ''; try { t.blur(); } catch (er) {} e.stopImmediatePropagation(); found(); }
+  }, true);
+  setInterval(ensureRow, 1000);
+
+  function hasK(ents) { return (ents || []).some(function (e) { return e && e.def && e.def.id === ID; }); }
+  function snapHasK(sn) { return !!(sn && sn.entities && sn.entities.some(function (e) { return e && e.def === ID; })); }
+  var NO = 'Kairo is locked: enter his code in Settings > Secrets first';
+  function guard() {
+    var c = bp.controls; if (!c || c.__kaiGuard) return; c.__kaiGuard = true;
+    var withA = function (e) { try { return c.withAttached(e); } catch (er) { return e; } };
+    var wrap = function (obj, name, test) {
+      var f = obj && obj[name]; if (typeof f !== 'function') return;
+      obj[name] = function () { if (!mode.found && test.apply(this, arguments)) { toast(NO); return name === 'place_' ? [] : undefined; } return f.apply(this, arguments); };
+    };
+    wrap(c, 'copy', function (e) { return hasK(withA(e || [])); });
+    wrap(c, 'duplicate', function (e) { return hasK(withA(e || [])); });
+    if (c.arrange) wrap(c.arrange, 'duplicateMirrored', function (e) { return hasK(withA(e || [])); });
+    if (c.ui) wrap(c.ui, 'saveContraption', function (e) { return hasK(e); });
+    if (c.placer) wrap(c.placer, 'place_', function (sn) { return snapHasK(sn) && !(sn && sn.__kairoFx); });
+  }
+
+  /* ---------- toybox icon: カイロ on a red banner ---------- */
+  var GLYPHS = [
+    ['...X.....', 'XXXXXXXX.', '...X...X.', '...X...X.', '..X....X.', '..X....X.', '.X.....X.', 'X...XXX..'],   // カ
+    ['......X..', '.....X...', '...XX....', '.XX.X....', 'X...X....', '....X....', '....X....', '....X....'],   // イ
+    ['.........', 'XXXXXXXX.', 'X......X.', 'X......X.', 'X......X.', 'X......X.', 'XXXXXXXX.', '.........']    // ロ
+  ];
+  function previewCanvas() {
+    var c = D.createElement('canvas'), S2 = 2; c.width = 24; c.height = 64;
+    var x = c.getContext('2d');
+    x.fillStyle = '#ffffff'; x.fillRect(0, 0, c.width, c.height);
+    x.fillStyle = '#c8102e'; x.fillRect(2, 2, 20, 60);
+    x.fillStyle = '#ffffff';
+    GLYPHS.forEach(function (gl, gi) {
+      var oy = 5 + gi * 19;
+      gl.forEach(function (rowS, ry) { for (var rx = 0; rx < rowS.length; rx++) if (rowS[rx] === 'X') x.fillRect(3 + rx * S2, oy + ry * S2, S2, S2); });
+    });
+    return c;
+  }
+
+  function register() {
+    H = bp.getItem('human'); if (!H || bp.getItem(ID)) return;
+    var pv = null;
+    DEF = {
+      id: ID, name: 'Kairo', category: H.category, tags: (H.tags || []).concat(['fighter', 'energy', 'beam', 'fly', 'teleport']),
+      description: 'A calm martial artist who only fights back. Attack him (or set him on someone) and he fires energy beams, teleports, flies, and throws a giant orb at anyone far away. Powers up when his energy runs low. Only the Orbital Railgun can stop him.',
+      preview: function () { return pv || (pv = previewCanvas()); },
+      halfHeight: H.halfHeight,
+      create: function (game, x, y, opt) {
+        learn(game, x, y, opt);
+        var h = new HA(game, DEF, variant(), x, y, opt || {});
+        h.kairo = { ki: KI_MAX, beamCd: 1, orbCd: 3, tpCd: 1, powerCd: 0, power: 0, trail: [], railT: 0 };
+        return h;
+      }
+    };
+    Object.defineProperty(DEF, 'hidden', { get: function () { return !mode.on; }, enumerable: true });
+    W.BP_REGISTER(DEF);
+    var list = bp.ITEMS, mi = list.indexOf(DEF); if (mi >= 0) list.splice(mi, 1);
+    var after = ['lumen', 'grant', 'crash-dummy'].map(function (id) { return list.findIndex(function (d) { return d.id === id; }); }).find(function (i) { return i >= 0; });
+    list.splice((after >= 0 ? after : list.length - 1) + 1, 0, DEF);
+    try { bp.ui.renderItems(); } catch (e) {}
+  }
+  function boot() {
+    if (!W.BP_REGISTER || !W.bp || !bp.ITEMS || !bp.getItem || !bp.getItem('human') || !bp.game || !bp.game.preStepHandlers || !bp.controls) return setTimeout(boot, 300);
+    register();
+    guard(); setInterval(guard, 1500);
+    bp.game.preStepHandlers.push(step);
+    W.requestAnimationFrame(frame);
+    W.BMKairo = { def: DEF };
+  }
+  boot();
 })();
 
 </script>
