@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Beech Marten Client</title>
 <script src="/cloak.js"></script>
-<meta name="description" content="Beech Marten Client for Eaglercraft 1.12.2">
+<meta name="description" content="Beech Marten Client, a free browser client. Plays right in your browser, no download and no password.">
 <style>
   :root{
-    --bg:#111; --panel:#171717; --line:#2a2a2a; --line2:#3a3a3a;
+    --bg:#111; --panel:#171717; --panel2:#1b1b1b; --line:#2a2a2a; --line2:#3a3a3a;
     --text:#dcdcdc; --dim:#8c8c8c; --mute:#5a5a5a;
     --c1:#d9443b; --c2:#e0a03a; --c3:#4aa8a0; --c4:#5b7fd1;
     --mono:Consolas,"Courier New",monospace;
@@ -17,81 +17,73 @@
   *{box-sizing:border-box;margin:0;padding:0}
   body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.5}
   a{color:var(--c3)}
-  .wrap{max-width:860px;margin:0 auto;padding:0 20px}
+  .wrap{max-width:880px;margin:0 auto;padding:0 20px}
 
   /* header */
-  header{border-bottom:1px solid var(--line)}
-  header .wrap{display:flex;align-items:center;justify-content:space-between;min-height:64px;flex-wrap:wrap;gap:8px}
-  .logo{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.02em;font-size:16px}
+  header{border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+  header .wrap{display:flex;align-items:center;justify-content:space-between;min-height:62px;flex-wrap:wrap;gap:8px}
+  .logo{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.02em;font-size:16px;color:var(--text);text-decoration:none}
   .bars{display:flex;gap:3px}
-  .bars i{width:4px;height:18px}
+  .bars i{width:4px;height:18px;display:block}
   .bars i:nth-child(1){background:var(--c1)}
   .bars i:nth-child(2){background:var(--c2);height:14px;margin-top:4px}
   .bars i:nth-child(3){background:var(--c3);height:10px;margin-top:8px}
   .bars i:nth-child(4){background:var(--c4);height:6px;margin-top:12px}
-  header nav a{color:var(--dim);text-decoration:none;margin-left:22px;font-size:13px}
+  header nav{display:flex;flex-wrap:wrap}
+  header nav a{color:var(--dim);text-decoration:none;margin-left:20px;font-size:13px;white-space:nowrap;padding:4px 0}
   header nav a:hover{color:var(--text)}
+  header nav a.on{color:var(--text);box-shadow:inset 0 -2px 0 var(--c1)}
 
-  /* intro */
-  .intro{padding:44px 0 20px}
-  .intro h1{font-size:28px;font-weight:700}
-  .intro p{color:var(--dim);margin-top:6px;max-width:560px}
-  .meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
-  .pill{font-family:var(--mono);font-size:11px;color:var(--dim);border:1px solid var(--line2);padding:3px 8px}
+  /* hero */
+  .hero{padding:52px 0 8px}
+  .hero .mark{display:flex;gap:5px;margin-bottom:18px}
+  .hero .mark i{width:7px;height:34px;display:block}
+  .hero .mark i:nth-child(1){background:var(--c1)}
+  .hero .mark i:nth-child(2){background:var(--c2);height:27px;margin-top:7px}
+  .hero .mark i:nth-child(3){background:var(--c3);height:20px;margin-top:14px}
+  .hero .mark i:nth-child(4){background:var(--c4);height:13px;margin-top:21px}
+  .hero h1{font-size:34px;font-weight:700;letter-spacing:-.01em}
+  .hero p{color:var(--dim);margin-top:10px;max-width:540px;font-size:15px}
+  .pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+  .pill{font-family:var(--mono);font-size:11px;color:var(--dim);border:1px solid var(--line2);padding:3px 9px}
 
-  /* quick-start tutorial */
-  .tut{margin-top:26px}
-  .tut-h{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin-bottom:10px}
-  .tut-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
-  .tut-card{border:1px solid var(--line);background:var(--panel);padding:12px 14px}
-  .tut-card>b{color:var(--text);display:block;margin-bottom:4px;font-size:13px}
-  .tut-card>span{color:var(--dim);font-size:12px;line-height:1.55}
-  .tut-card>span b{color:var(--text)}
-  .tut-card .k{font-family:var(--mono);font-size:11px;background:#262626;border:1px solid var(--line2);color:var(--text);padding:1px 6px;white-space:nowrap}
+  /* section label */
+  .lbl{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin:34px 0 12px}
 
-  /* tabs */
-  .tabs{display:flex;gap:0;border-bottom:1px solid var(--line);margin-top:10px}
-  .tabs button{font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;
-    color:var(--mute);background:transparent;border:0;border-bottom:2px solid transparent;
-    padding:10px 16px;cursor:pointer;margin-bottom:-1px}
-  .tabs button:hover{color:var(--dim)}
-  .tabs button.on{color:var(--text);border-bottom-color:var(--c1)}
-  .tabs .count{font-size:10px;color:var(--mute);margin-left:6px}
+  /* primary play card */
+  .play{display:grid;grid-template-columns:5px 1fr auto;border:1px solid var(--line);background:var(--panel);align-items:stretch}
+  .play .edge{background:var(--c1)}
+  .play .body{padding:18px 20px;min-width:0}
+  .play .title{font-size:18px;font-weight:700}
+  .play .sub{font-family:var(--mono);font-size:11px;color:var(--mute);margin-top:4px}
+  .play .desc{color:var(--dim);font-size:13px;margin-top:10px;max-width:460px}
+  .play .act{display:flex;align-items:center;padding:0 20px;border-left:1px solid var(--line)}
+  .btn{font-family:var(--sans);font-size:14px;font-weight:700;color:#0c0c0c;background:var(--c1);border:1px solid var(--c1);
+       padding:11px 22px;cursor:pointer;text-decoration:none;white-space:nowrap}
+  .btn:hover{filter:brightness(1.08)}
+  .btn.off{background:transparent;color:var(--mute);border-color:var(--line);cursor:default}
 
-  /* scroll menu */
-  .scroll{max-height:328px;overflow-y:auto;border:1px solid var(--line);border-top:0;background:var(--panel)}
-  .scroll::-webkit-scrollbar{width:10px}
-  .scroll::-webkit-scrollbar-track{background:#141414}
-  .scroll::-webkit-scrollbar-thumb{background:var(--line2);border:2px solid #141414}
-  .scroll::-webkit-scrollbar-thumb:hover{background:#4a4a4a}
+  /* explore grid */
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+  .tile{display:block;text-decoration:none;color:var(--text);border:1px solid var(--line);
+        background:var(--panel);border-top:2px solid var(--c1);padding:14px 15px}
+  .tile:nth-child(4n+2){border-top-color:var(--c2)}
+  .tile:nth-child(4n+3){border-top-color:var(--c3)}
+  .tile:nth-child(4n+4){border-top-color:var(--c4)}
+  .tile:hover{background:var(--panel2);border-color:var(--line2)}
+  .tile b{font-size:14px;display:block}
+  .tile span{display:block;color:var(--dim);font-size:12px;margin-top:4px}
 
-  .row{display:grid;grid-template-columns:4px 1fr auto;align-items:center;gap:0;width:100%;
-    background:transparent;border:0;border-bottom:1px solid var(--line);text-align:left;cursor:pointer;color:var(--text)}
-  .row:last-child{border-bottom:0}
-  .row:hover{background:#1d1d1d}
-  .row .edge{align-self:stretch;background:var(--c1)}
-  .row:nth-child(4n+2) .edge{background:var(--c2)}
-  .row:nth-child(4n+3) .edge{background:var(--c3)}
-  .row:nth-child(4n+4) .edge{background:var(--c4)}
-  .row .info{padding:12px 14px;min-width:0}
-  .row .name{font-weight:600;font-size:14px}
-  .row .sub{font-family:var(--mono);font-size:11px;color:var(--mute);margin-top:2px}
-  .row .notes{color:var(--dim);font-size:12px;margin-top:4px}
-  .row .state{font-family:var(--mono);font-size:12px;color:var(--mute);padding:0 16px;white-space:nowrap}
-  .row.ready .state{color:var(--c3)}
-  .row[aria-disabled="true"]{cursor:default}
-  .row[aria-disabled="true"]:hover{background:transparent}
-
-  .hint{color:var(--mute);font-size:12px;margin-top:10px}
-
-  footer{border-top:1px solid var(--line);margin-top:40px}
+  footer{border-top:1px solid var(--line);margin-top:48px}
   footer .wrap{height:56px;display:flex;align-items:center;justify-content:space-between;color:var(--mute);font-size:12px}
 
   @media (max-width:600px){
-    .row{grid-template-columns:4px 1fr}
-    .row .state{grid-column:2;padding:0 14px 12px}
-    header nav{display:flex;flex-wrap:wrap;gap:4px 14px}
-    header nav a{margin-left:0;white-space:nowrap}
+    .play{grid-template-columns:5px 1fr}
+    .play .act{grid-column:2;border-left:0;border-top:1px solid var(--line);padding:14px 20px}
+    header nav{gap:2px 14px}
+    header nav a{margin-left:0}
+    .hero{padding:38px 0 4px}
+    .hero h1{font-size:28px}
   }
 </style>
 </head>
@@ -99,104 +91,76 @@
 
 <header>
   <div class="wrap">
-    <div class="logo"><span class="bars"><i></i><i></i><i></i><i></i></span>Beech Marten Client</div>
-    <nav><a href="./">Releases</a><a href="features.html">Features</a><a href="changelog.html">Changelog</a><a href="mods.html">Mods</a><a href="skripts.html">Skripts</a><a href="skins.html">Skins</a><a href="packs.html">Packs</a><a href="projects.html">More projects</a></nav>
+    <a class="logo" href="./"><span class="bars"><i></i><i></i><i></i><i></i></span>Beech Marten Client</a>
+    <nav>
+      <a href="./" class="on">Home</a>
+      <a href="features.html">Features</a>
+      <a href="changelog.html">Changelog</a>
+      <a href="mods.html">Mods</a>
+      <a href="skripts.html">Skripts</a>
+      <a href="skins.html">Skins</a>
+      <a href="packs.html">Packs</a>
+      <a href="projects.html">More projects</a>
+    </nav>
   </div>
 </header>
 
 <main class="wrap">
-  <section class="intro">
+  <section class="hero">
+    <div class="mark"><i></i><i></i><i></i><i></i></div>
     <h1>Beech Marten Client</h1>
-    <p>A free client for Eaglercraft 1.12.2, plus raw Eaglercraft versions &mdash; all playable right here in your browser, no download and no password. Mods, skripts and skins are up in the menu.</p>
-    <div class="meta">
+    <p>A free client that runs right in your browser. No download, no password, no setup. Pick it below and you are straight into a world.</p>
+    <div class="pills">
       <span class="pill">plays in your browser</span>
       <span class="pill">free</span>
       <span class="pill">no password</span>
     </div>
-
-    <div class="tut">
-      <div class="tut-h">New here? Quick start</div>
-      <div class="tut-grid">
-        <div class="tut-card"><b>1 &middot; Pick something to play</b><span>Open the <b>Clients</b> or <b>Versions</b> tabs below and click one. It opens in a new tab and runs in your browser &mdash; nothing to install.</span></div>
-        <div class="tut-card"><b>2 &middot; Open the client menu</b><span>In the Beech Marten client, once you're in a world, press <span class="k">Right Shift</span> to open the module menu.</span></div>
-        <div class="tut-card"><b>3 &middot; Toggle &amp; bind</b><span>Left-click a module to turn it on. Click its key box and press a key to bind it; <span class="k">Ctrl</span>+<span class="k">K</span> searches every module.</span></div>
-        <div class="tut-card"><b>4 &middot; Explore the rest</b><span>Check <b>Mods</b>, <b>Skripts</b>, <b>Skins</b> and <b>Packs</b> in the top menu for extras.</span></div>
-      </div>
-    </div>
   </section>
 
-  <div class="tabs" id="tabs">
-    <button data-tab="clients" class="on">Clients<span class="count" id="c-clients"></span></button>
-    <button data-tab="versions">Versions<span class="count" id="c-versions"></span></button>
+  <div class="lbl">Play</div>
+  <div class="play" id="play">
+    <div class="edge"></div>
+    <div class="body">
+      <div class="title">Beech Marten Client v2.3</div>
+      <div class="sub">free, no code</div>
+      <div class="desc">Every feature unlocked, with the new column menu and the Builder. No activation code needed. Opens in a new tab and runs in your browser.</div>
+    </div>
+    <div class="act"><span class="btn off" id="playbtn">Checking</span></div>
   </div>
-  <div class="scroll" id="scroll"></div>
-  <p class="hint">Click an item to play it in a new tab.</p>
 
+  <div class="lbl">Explore</div>
+  <div class="grid">
+    <a class="tile" href="features.html"><b>Features</b><span>Every module in the client</span></a>
+    <a class="tile" href="changelog.html"><b>Changelog</b><span>What changed each version</span></a>
+    <a class="tile" href="mods.html"><b>Mods</b><span>Drop-in .js mods</span></a>
+    <a class="tile" href="skripts.html"><b>Skripts</b><span>Skript files by version</span></a>
+    <a class="tile" href="skins.html"><b>Skins</b><span>Use a skin in your browser</span></a>
+    <a class="tile" href="packs.html"><b>Packs</b><span>Resource packs</span></a>
+    <a class="tile" href="projects.html"><b>More projects</b><span>Other things by glassifying</span></a>
+  </div>
 </main>
 
 <footer><div class="wrap"><span>Beech Marten Client</span><span id="yr"></span></div></footer>
 
 <script>
-/* One entry per item. kind is "clients" or "versions".
-   Put the file at the given path; a missing file shows as "Not out yet". */
-const ITEMS = [
-  { kind:"clients", name:"Beech Marten Client v2.3", sub:"Eaglercraft 1.12.2 · free · no code",
-    file:"downloads/admin-client-v2.3-public.html",
-    notes:"Every feature unlocked. New menu and Builder. No activation code needed." },
+/* Enable the Play button only if the build is actually on the site. */
+(function(){
+  var file = "downloads/admin-client-v2.3-public.html";
+  var btn = document.getElementById("playbtn");
+  fetch(file, {method:"HEAD", cache:"no-store"})
+    .then(function(res){ return res.ok; }).catch(function(){ return false; })
+    .then(function(ok){
+      if (ok){
+        btn.className = "btn";
+        btn.textContent = "Play \u25b8";
+        btn.onclick = function(){ window.open(file, "_blank"); };
+      } else {
+        btn.className = "btn off";
+        btn.textContent = "Not out yet";
+      }
+    });
+})();
 
-  { kind:"versions", name:"Eaglercraft 26.2", sub:"modern Minecraft · free",
-    file:"eagler-26.html",
-    notes:"Modern Minecraft in your browser. No password needed." },
-  { kind:"versions", name:"Eaglercraft 1.21.11", sub:"free · no password",
-    file:"eagler-1-21-11.html",
-    notes:"Minecraft in your browser. No password needed." },
-];
-
-const scroll = document.getElementById("scroll");
-let current = "clients";
-
-function render(kind){
-  current = kind;
-  scroll.innerHTML = "";
-  ITEMS.filter(x => x.kind === kind).forEach(r => {
-    const el = document.createElement("div");
-    el.className = "row";
-    el.setAttribute("role","button");
-    el.setAttribute("aria-disabled","true");
-    el.innerHTML =
-      '<div class="edge"></div>' +
-      '<div class="info"><div class="name"></div><div class="sub"></div><div class="notes"></div></div>' +
-      '<div class="state">Checking…</div>';
-    el.querySelector(".name").textContent = r.name;
-    el.querySelector(".sub").textContent = r.sub;
-    el.querySelector(".notes").textContent = r.notes;
-    const state = el.querySelector(".state");
-    scroll.appendChild(el);
-    fetch(r.file, {method:"HEAD", cache:"no-store"})
-      .then(res => res.ok).catch(() => false)
-      .then(ok => {
-        if (ok){
-          el.classList.add("ready");
-          el.setAttribute("aria-disabled","false");
-          state.textContent = "Play ▸";
-          el.onclick = () => window.open(r.file, "_blank");
-        } else {
-          state.textContent = "Not out yet";
-        }
-      });
-  });
-}
-
-document.getElementById("c-clients").textContent  = ITEMS.filter(x=>x.kind==="clients").length;
-document.getElementById("c-versions").textContent = ITEMS.filter(x=>x.kind==="versions").length;
-
-document.getElementById("tabs").addEventListener("click", e => {
-  const b = e.target.closest("button"); if(!b) return;
-  [...document.querySelectorAll("#tabs button")].forEach(x => x.classList.toggle("on", x === b));
-  render(b.dataset.tab);
-});
-
-render("clients");
 document.getElementById("yr").textContent = new Date().getFullYear();
 
 /* quiet entry: type the word to jump to the hidden build */

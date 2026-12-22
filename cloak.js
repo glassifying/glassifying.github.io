@@ -1,7 +1,7 @@
-/* Beech Marten — site-wide tab cloak.
+/* Beech Marten, site-wide tab cloak.
    Disguises the browser tab's title + favicon so a glance doesn't reveal the site.
    On by default. Change with setCloak("docs"), turn off with cloakOff().
-   Purely cosmetic (tab title/icon only) — changes nothing about the page itself. */
+   Purely cosmetic (tab title/icon only), changes nothing about the page itself. */
 (function () {
   var PRESETS = {
     off:       { label: "Beech Marten (off)", title: null, icon: null },
@@ -43,7 +43,7 @@
     if (!p || name === "off") { document.title = realTitle; setIcon(realIcon); return; }
     document.title = p.title;
     setIcon(p.icon);
-    // some pages / the game engine reset the title after load — keep it enforced
+    // some pages / the game engine reset the title after load, keep it enforced
     iv = setInterval(function () { if (document.title !== p.title) document.title = p.title; }, 800);
   }
 
