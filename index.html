@@ -46,6 +46,9 @@
   .hero p{color:var(--dim);margin-top:10px;max-width:540px;font-size:15px}
   .pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
   .pill{font-family:var(--mono);font-size:11px;color:var(--dim);border:1px solid var(--line2);padding:3px 9px}
+  .cta{margin-top:22px}
+  .btn{display:inline-block;font-family:var(--sans);font-size:14px;font-weight:700;color:#0c0c0c;background:var(--c1);border:1px solid var(--c1);padding:11px 22px;cursor:pointer;text-decoration:none;white-space:nowrap}
+  .btn:hover{filter:brightness(1.08)}
 
   /* section label */
   .lbl{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin:34px 0 12px}
@@ -94,6 +97,7 @@
     <a class="logo" href="./"><span class="bars"><i></i><i></i><i></i><i></i></span>Beech Marten Client</a>
     <nav>
       <a href="./" class="on">Home</a>
+      <a href="play.html">Play</a>
       <a href="features.html">Features</a>
       <a href="changelog.html">Changelog</a>
       <a href="mods.html">Mods</a>
@@ -109,24 +113,14 @@
   <section class="hero">
     <div class="mark"><i></i><i></i><i></i><i></i></div>
     <h1>Beech Marten Client</h1>
-    <p>A free client that runs right in your browser. No download, no password, no setup. Pick it below and you are straight into a world.</p>
+    <p>A free client that runs right in your browser. No download, no password, no setup. Hit Play and you are straight into a world.</p>
     <div class="pills">
       <span class="pill">plays in your browser</span>
       <span class="pill">free</span>
       <span class="pill">no password</span>
     </div>
+    <div class="cta"><a class="btn" href="play.html">Play &#9656;</a></div>
   </section>
-
-  <div class="lbl">Play</div>
-  <div class="play" id="play">
-    <div class="edge"></div>
-    <div class="body">
-      <div class="title">Beech Marten Client v2.3</div>
-      <div class="sub">free, no code</div>
-      <div class="desc">Every feature unlocked, with the new column menu and the Builder. No activation code needed. Opens in a new tab and runs in your browser.</div>
-    </div>
-    <div class="act"><span class="btn off" id="playbtn">Checking</span></div>
-  </div>
 
   <div class="lbl">Explore</div>
   <div class="grid">

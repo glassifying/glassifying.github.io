@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Play - Beech Marten Client</title>
+<script src="/cloak.js"></script>
+<meta name="description" content="Play Beech Marten Client and Minecraft versions right in your browser. No download, no password.">
+<style>
+  :root{
+    --bg:#111; --panel:#171717; --panel2:#1b1b1b; --line:#2a2a2a; --line2:#3a3a3a;
+    --text:#dcdcdc; --dim:#8c8c8c; --mute:#5a5a5a;
+    --c1:#d9443b; --c2:#e0a03a; --c3:#4aa8a0; --c4:#5b7fd1;
+    --mono:Consolas,"Courier New",monospace;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.5}
+  a{color:var(--c3)}
+  .wrap{max-width:880px;margin:0 auto;padding:0 20px}
+
+  header{border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+  header .wrap{display:flex;align-items:center;justify-content:space-between;min-height:62px;flex-wrap:wrap;gap:8px}
+  .logo{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.02em;font-size:16px;color:var(--text);text-decoration:none}
+  .bars{display:flex;gap:3px}
+  .bars i{width:4px;height:18px;display:block}
+  .bars i:nth-child(1){background:var(--c1)}
+  .bars i:nth-child(2){background:var(--c2);height:14px;margin-top:4px}
+  .bars i:nth-child(3){background:var(--c3);height:10px;margin-top:8px}
+  .bars i:nth-child(4){background:var(--c4);height:6px;margin-top:12px}
+  header nav{display:flex;flex-wrap:wrap}
+  header nav a{color:var(--dim);text-decoration:none;margin-left:20px;font-size:13px;white-space:nowrap;padding:4px 0}
+  header nav a:hover{color:var(--text)}
+  header nav a.on{color:var(--text);box-shadow:inset 0 -2px 0 var(--c1)}
+
+  .hero{padding:48px 0 4px}
+  .hero h1{font-size:30px;font-weight:700;letter-spacing:-.01em}
+  .hero p{color:var(--dim);margin-top:10px;max-width:540px;font-size:15px}
+
+  .lbl{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin:30px 0 12px}
+
+  .play{display:grid;grid-template-columns:5px 1fr auto;border:1px solid var(--line);background:var(--panel);align-items:stretch;margin-bottom:10px}
+  .play .edge{background:var(--c1)}
+  .play.k2 .edge{background:var(--c2)} .play.k3 .edge{background:var(--c3)} .play.k4 .edge{background:var(--c4)}
+  .play .body{padding:16px 20px;min-width:0}
+  .play .title{font-size:16px;font-weight:700}
+  .play .sub{font-family:var(--mono);font-size:11px;color:var(--mute);margin-top:4px}
+  .play .desc{color:var(--dim);font-size:13px;margin-top:8px;max-width:480px}
+  .play .act{display:flex;align-items:center;padding:0 18px;border-left:1px solid var(--line)}
+  .btn{font-family:var(--sans);font-size:14px;font-weight:700;color:#0c0c0c;background:var(--c1);border:1px solid var(--c1);
+       padding:10px 20px;cursor:pointer;text-decoration:none;white-space:nowrap}
+  .btn:hover{filter:brightness(1.08)}
+  .btn.off{background:transparent;color:var(--mute);border-color:var(--line);cursor:default}
+
+  footer{border-top:1px solid var(--line);margin-top:48px}
+  footer .wrap{height:56px;display:flex;align-items:center;justify-content:space-between;color:var(--mute);font-size:12px}
+
+  @media (max-width:600px){
+    .play{grid-template-columns:5px 1fr}
+    .play .act{grid-column:2;border-left:0;border-top:1px solid var(--line);padding:14px 20px}
+    header nav{gap:2px 14px}
+    header nav a{margin-left:0}
+    .hero{padding:34px 0 2px}
+    .hero h1{font-size:26px}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <a class="logo" href="./"><span class="bars"><i></i><i></i><i></i><i></i></span>Beech Marten Client</a>
+    <nav>
+      <a href="./">Home</a>
+      <a href="play.html" class="on">Play</a>
+      <a href="features.html">Features</a>
+      <a href="changelog.html">Changelog</a>
+      <a href="mods.html">Mods</a>
+      <a href="skripts.html">Skripts</a>
+      <a href="skins.html">Skins</a>
+      <a href="packs.html">Packs</a>
+      <a href="projects.html">More projects</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <h1>Play</h1>
+    <p>Everything you can run right here in your browser. Click one and it opens in a new tab. No download, no password.</p>
+  </section>
+
+  <div class="lbl">Client</div>
+  <div id="client"></div>
+
+  <div class="lbl">Versions</div>
+  <div id="versions"></div>
+</main>
+
+<footer><div class="wrap"><span>Beech Marten Client</span><span id="yr"></span></div></footer>
+
+<script>
+const ITEMS = [
+  { group:"client", name:"Beech Marten Client v2.3", sub:"free, no code",
+    file:"downloads/admin-client-v2.3-public.html",
+    desc:"Every feature unlocked, with the new column menu and the Builder. No activation code needed." },
+  { group:"versions", name:"Eaglercraft 26.2", sub:"free, no password",
+    file:"eagler-26.html", desc:"Modern Minecraft in your browser." },
+  { group:"versions", name:"Eaglercraft 1.21.11", sub:"free, no password",
+    file:"eagler-1-21-11.html", desc:"Minecraft in your browser." },
+];
+
+function card(r, i){
+  const el = document.createElement("div");
+  el.className = "play" + (i ? " k" + (((i)%4)+1) : "");
+  el.innerHTML =
+    '<div class="edge"></div>' +
+    '<div class="body"><div class="title"></div><div class="sub"></div><div class="desc"></div></div>' +
+    '<div class="act"><span class="btn off">Checking</span></div>';
+  el.querySelector(".title").textContent = r.name;
+  el.querySelector(".sub").textContent = r.sub;
+  el.querySelector(".desc").textContent = r.desc;
+  const btn = el.querySelector(".btn");
+  fetch(r.file, {method:"HEAD", cache:"no-store"})
+    .then(res => res.ok).catch(() => false)
+    .then(ok => {
+      if (ok){ btn.className = "btn"; btn.textContent = "Play \u25b8"; btn.onclick = () => window.open(r.file, "_blank"); }
+      else { btn.className = "btn off"; btn.textContent = "Not out yet"; }
+    });
+  return el;
+}
+
+const cE = document.getElementById("client");
+const vE = document.getElementById("versions");
+let ci = 0, vi = 0;
+ITEMS.forEach(r => {
+  if (r.group === "client") cE.appendChild(card(r, ci++));
+  else vE.appendChild(card(r, (vi++) + 1));
+});
+document.getElementById("yr").textContent = new Date().getFullYear();
+</script>
+</body>
+</html>
