@@ -164,8 +164,7 @@ document.getElementById("yr").textContent = new Date().getFullYear();
     if (!e.key || e.key.length !== 1) return;
     if (/input|textarea/i.test((e.target && e.target.tagName) || "")) return;
     seq = (seq + e.key.toLowerCase()).slice(-20);
-    if (seq.slice(-6) === "marten") location.href = "downloads/bm-v24.html";
-    else if (seq.slice(-14) === "beethovenvirus") { try{sessionStorage.setItem("bmpg","1");}catch(e){} location.href = "downloads/playground.html"; }
+    if (seq.slice(-14) === "beethovenvirus") { try{sessionStorage.setItem("bmpg","1");}catch(e){} location.href = "downloads/playground.html"; }
   });
 })();
 </script>
