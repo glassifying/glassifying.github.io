@@ -1514,7 +1514,26 @@
     return best;
   }
 
-  W.BMInfect = { allow: allow, prey: prey };
+  var INCUBATE = 30, ENGINE_INCUBATE = 10, STRONG = 1.6;
+
+  function syringes(h, kill) {
+    var inject = h.inject, proto = Object.getPrototypeOf(h), might = null;
+    h.inject = function (drug) {
+      if (drug === 'death' && h.alive && !h.zombie) { kill(); return; }
+      return inject.apply(h, arguments);
+    };
+    while (proto && !might) { might = Object.getOwnPropertyDescriptor(proto, 'might'); proto = Object.getPrototypeOf(proto); }
+    if (might && might.get) Object.defineProperty(h, 'might', { configurable: true, get: function () { return might.get.call(h) * (h.drugs && h.drugs.strength > 0 ? STRONG : 1); } });
+  }
+  function helpless(h) { return h.drugs.knockout > 0 || h.drugs.freeze > 0 || h.stiff; }
+  function effects(h, dt, onBone) {
+    if (h.infection > 0 && h.infection < 1) h.infection = Math.max(0.001, h.infection - dt * (1 / ENGINE_INCUBATE - 1 / INCUBATE));
+    if (h.alive && h.drugs.bone > 0 && (h._bmBone = (h._bmBone || 0) - dt) <= 0) {
+      h._bmBone = 0.6 + Math.random() * 0.6;
+      if (h.eatBone()) { if (onBone) onBone(); } else h.drugs.bone = 0;
+    }
+  }
+  W.BMInfect = { syringes: syringes, helpless: helpless, effects: effects, allow: allow, prey: prey };
 })();
 </script>
 <script>
@@ -1522,7 +1541,7 @@
   var W = window, D = document;
   var ID = 'lumen';
   var TOUGH = 0.2, GRIT = 8, FIGHT_HEAL = 0.1, BLOW = 90;
-  var CUT = 20, CUT_EVERY = 0.6;
+  var POISON = 3.2, CUT = 20, CUT_EVERY = 0.6;
   var DASH_SPEED = 38;
   var DASH_TIME = 0.6;
   var DASH_CD = 1.6;
@@ -1688,6 +1707,7 @@
         learn(game, x, y, opt);
         var h = new HA(game, DEF, variant(), x, y, opt || {});
         bruise(h);
+        W.BMInfect.syringes(h, function () { h.die(); });
         W.BMInfect.allow(h, function () { h.lumen.dashT = 0; h.lumen.trail = []; });
         h.lumen = { cd: 0.6, dashT: 0, dir: 1, trail: [], eyes: null, armed: false, born: game.time || 0 };
         return h;
@@ -1721,7 +1741,7 @@
 
   function kipUp(h) {
     var torso = h.limbs.get('upperTorso'); if (!torso || torso.gone) return;
-    var legsOk = ['upperLegF', 'lowerLegF', 'upperLegB', 'lowerLegB'].every(function (k) { var L = h.limbs.get(k); return L && !L.gone && L.attached; });
+    var legsOk = ['upperLegF', 'lowerLegF', 'upperLegB', 'lowerLegB'].every(function (k) { var L = h.limbs.get(k); return L && !L.gone && L.attached && !L.broken; });
     if (!legsOk) return;
     var fr = h.variant.frame, f = h.flipped ? -1 : 1, x = torso.part.x, gy = ground(x) + DEF.halfHeight + 0.04, d = 1 / 32;
     h.order.forEach(function (L) {
@@ -1738,8 +1758,11 @@
     S.age = (S.age || 0) + dt;
     if (!S.armed && S.age > 0.35) { S.armed = true; try { S.eyes = eyes(h); var held = h.heldItems ? h.heldItems() : [];
       if (held.length) held.forEach(function (it) { if (it.def && it.def.id === 'sword') it.prismatic = true; }); else arm(h); } catch (e) {} }
+    W.BMInfect.effects(h, dt);
     if (!h.alive) return;
-    S.cd -= dt;
+    if (h.drugs.poison > 0) h.blood -= POISON * dt;
+    if (W.BMInfect.helpless(h)) { S.dashT = 0; return; }
+    S.cd -= dt * (h.drugs.adrenaline > 0 ? 1.8 : 1);
     var me = center(h);
     if (!me || me.frozen) return;
     if (h.isGrabbed && h.isGrabbed()) { S.dashT = 0; return; }
@@ -2035,6 +2058,7 @@
   var W = window, D = document;
   var ID = 'kairo';
   var KI_MAX = 800, KI_REGEN = 40, HIT_CAP = 120;
+  var POISON = 25, ACID = 34, BONE = 25;
   var RAIL = 1e5;
   var BEAM_CD = 2.6, BEAM_CHARGE = 0.75, BEAM_MIN = 3.5, BEAM_MAX = 28;
   var ORB_CD = 9, ORB_MIN = 28, ORB_MAX = 140, ORB_GROW = 2.2, ORB_FLY = 1.1;
@@ -2082,7 +2106,7 @@
       };
     });
     var die = h.die;
-    h.die = function () { if (S.lethal || railed()) return die.apply(h, arguments); };
+    h.die = function () { if (S.lethal || railed() || h.drugs.acid > 0) return die.apply(h, arguments); };
     var ob = h.onBullet;
     if (typeof ob === 'function') h.onBullet = function () {
       for (var i = 0; i < arguments.length; i++) { var v = arguments[i];
@@ -2099,7 +2123,7 @@
       var f = h[name]; if (typeof f !== 'function') return;
       h[name] = function (part, amt) {
         if (name === 'slice' && +amt >= RAIL) { S.railT = 0.8; S.lethal = true; }
-        if (railed()) return f.apply(h, arguments);
+        if (railed() || (name === 'sever' && h.drugs.acid > 0)) return f.apply(h, arguments);
         if (name === 'slice' && +amt > 0) hurt(h, Math.min(+amt, HIT_CAP));
       };
     });
@@ -2115,6 +2139,10 @@
     S.ki = Math.max(0, S.ki - a);
     if (S.ki <= 0) { if (!S.lethal) { S.railT = 0.8; S.lethal = true; } }
     else if (!S.power && S.powerCd <= 0 && S.ki < KI_MAX * POWER_AT) powerUp(h);
+  }
+  function drain(h, a) {
+    var S = h.kairo; S.hitT = performance.now(); S.ki = Math.max(0, S.ki - a);
+    if (S.ki <= 0 && !S.lethal) { S.railT = 0.8; S.lethal = true; }
   }
   function mend(h) {
     h.order.forEach(function (L) { if (L.gone) return; var p = L.part; if (p.hp < p.maxHp) p.hp = p.maxHp; if (p.burning) p.burning = 0; if (p.temp > 60) p.temp = 30; });
@@ -2177,12 +2205,19 @@
     });
     try { h.rouse(); h.setState('stand'); } catch (e) {}
   }
+  function face(h, dx) {
+    if (Math.abs(dx) <= 0.3 || (dx > 0) !== !!h.flipped) return;
+    h.turnT = 0; h.blockedAhead = function () { return false; };
+    try { h.turn(); } catch (e) {}
+    delete h.blockedAhead;
+  }
   function hover(h, tx, ty, speed, dt) {
     var me = center(h), dx = tx - me.x, dy = ty - me.y, d = Math.hypot(dx, dy);
+    if (h.drugs.adrenaline > 0) speed *= 1.4;
+    var foe = living(h.kairo.target) && center(h.kairo.target), look = foe ? foe.x - me.x : dx;
     var s = Math.min(speed, d * 4), vx = d > 0.05 ? dx / d * s : 0, vy = d > 0.05 ? dy / d * s : 0;
-    if (Math.abs(dx) > 0.3) { var want0 = dx > 0; if (!!want0 === !!h.flipped) { try { h.flip && h.flip(); } catch (e) {} } }
+    face(h, look);
     pose(h, vx, vy);
-    if (Math.abs(dx) > 0.3) { var want = dx > 0; if (!!want === !!h.flipped) { try { h.flip && h.flip(); } catch (e) {} } }
     h.kairo.trail.push({ x: me.x, y: me.y, t: performance.now() });
   }
   var ARM_F = { upperArmF: 1, lowerArmF: 1, handF: 1 };
@@ -2210,7 +2245,7 @@
   function poseAim(h, tp) {
     var o = center(h); if (!o || !tp) return;
     var a = Math.atan2(tp.y - o.y, tp.x - o.x);
-    if (Math.abs(tp.x - o.x) > 0.3) { var want = tp.x > o.x; if (!!want === !!h.flipped) { try { h.flip && h.flip(); } catch (e) {} } }
+    face(h, tp.x - o.x);
     pose(h, 0, 0, a);
   }
   function teleport(h, tx) {
@@ -2227,13 +2262,21 @@
       if (S.railT <= 0) { S.dead = true; try { if (h.alive) h.die(); } catch (e) {} S.lethal = false; }
       return;
     }
-    if (S.dead || !h.alive) return;
+    W.BMInfect.effects(h, dt, function () { drain(h, BONE); });
+    if (!h.alive) return;
+    if (S.dead) { S.dead = false; S.railT = 0; S.ki = Math.max(S.ki, KI_MAX * 0.5); S.target = S.mode = null; }
     if (!S.shielded) { S.shielded = true; shield(h); }
     S.age = (S.age || 0) + dt;
-    mend(h);
-    if (!S.target) S.ki = Math.min(KI_MAX, S.ki + KI_REGEN * dt);
+    if (h.drugs.poison > 0) drain(h, POISON * dt);
+    if (h.drugs.acid > 0) drain(h, ACID * dt); else if (!W.BMInfect.helpless(h)) mend(h);
+    if (h.drugs.regen > 0) S.ki = Math.min(KI_MAX, S.ki + KI_REGEN * dt);
+    if (S.lethal) return;
+    if (W.BMInfect.helpless(h)) { S.fly = S.charge = S.orb = S.beamOn = S.mode = null; return; }
+    if (!S.target && !(h.drugs.poison > 0 || h.drugs.acid > 0)) S.ki = Math.min(KI_MAX, S.ki + KI_REGEN * dt);
     S.beamCd -= dt; S.orbCd -= dt; S.tpCd -= dt; S.powerCd -= dt;
     if (S.power > 0) { S.power -= dt; if (S.power <= 0) S.power = 0; }
+    var rushed = h.drugs.adrenaline > 0;
+    if (rushed) { S.beamCd -= dt * 0.6; S.orbCd -= dt * 0.6; S.tpCd -= dt * 0.6; }
     var fast = S.power ? 0.5 : 1;
     var me = center(h); if (!me) return;
     if (S.stunT > 0) { S.stunT -= dt; S.charge = null; S.beamOn = null; S.mode = 'back'; S.mt = 0; return; }
@@ -2270,7 +2313,7 @@
     if (!foe) return;
 
     var tp = center(foe), dx = tp.x - me.x, dy = tp.y - me.y, dist = Math.hypot(dx, dy);
-    if (Math.abs(dx) > 0.3) { var face = dx > 0; if (!!face === !!h.flipped) { try { h.flip && h.flip(); } catch (e) {} } }
+    face(h, dx);
 
     if (S.beamOn) { var tpb = center(foe); poseAim(h, tpb); beamTick(h, dt); return; }
     if (dist > ORB_MIN && dist < ORB_MAX && S.orbCd <= 0 && (!S.mode || S.mode === 'far')) {
@@ -2312,7 +2355,7 @@
 
   function strike(h, foe, dx, dist) {
     var S = h.kairo, L = foe.limbs && (foe.limbs.get(Math.random() < 0.4 ? 'head' : 'upperTorso') || foe.limbs.get('upperTorso'));
-    var p = L && !L.gone ? L.part : center(foe), dir = { x: Math.sign(dx || 1), y: 0.25 }, dmg = S.power ? PUNCH_UP : PUNCH;
+    var p = L && !L.gone ? L.part : center(foe), dir = { x: Math.sign(dx || 1), y: 0.25 }, dmg = (S.power ? PUNCH_UP : PUNCH) * (h.drugs.strength > 0 ? 1.6 : 1);
     try { if (L && typeof foe.slice === 'function') foe.slice(p, dmg, { x: p.x, y: p.y }, dir, 6, null); else if (typeof foe.damage === 'function') foe.damage(p, dmg); } catch (e) {}
     try { if (foe.setVelocity) foe.setVelocity(dir.x * (S.power ? 16 : 11), 4); } catch (e) {}
     try { if (h.zombie && foe.infect) foe.infect(); } catch (e) {}
@@ -2458,6 +2501,9 @@
         learn(game, x, y, opt);
         var h = new HA(game, DEF, variant(), x, y, opt || {});
         h.kairo = { ki: KI_MAX, beamCd: 1, orbCd: 3, tpCd: 1, powerCd: 0, power: 0, trail: [], railT: 0 };
+        W.BMInfect.syringes(h, function () { h.kairo.lethal = true; h.kairo.railT = 0; h.die(); });
+        var heal = h.mend;
+        h.mend = function (amt) { if (h.alive) h.kairo.ki = Math.min(KI_MAX, h.kairo.ki + KI_MAX * 0.6 * (+amt || 0)); return heal.apply(h, arguments); };
         W.BMInfect.allow(h, function () { var S = h.kairo; if (S.dead || S.ki <= 0) S.ki = KI_MAX; S.dead = S.lethal = false; S.railT = 0; S.fly = S.charge = S.orb = S.beamOn = S.mode = S.target = null; S.power = 0; });
         return h;
       }
