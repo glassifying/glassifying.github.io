@@ -637,6 +637,77 @@
 <script>
 (function () {
   'use strict';
+  var W = window, D = document;
+  function boot() {
+    if (!W.BMC || !W.BMC.row || !W.bp || !W.bp.controls || !W.bp.controls.ui || !W.bp.controls.ui.contraptions) { setTimeout(boot, 300); return; }
+    var bp = W.bp, cs = bp.controls.ui.contraptions, BMC = W.BMC;
+    var KEY = 'bmc.webhook', AUTO = 'bmc.webhook.auto', LIMIT = 7.5 * 1024 * 1024;
+    var WEBHOOK = /^https:\/\/(canary\.|ptb\.)?(discord|discordapp)\.com\/api\/webhooks\/\d+\/[\w-]+$/;
+
+    function toast(m) { try { bp.ui.toast(m); } catch (e) {} }
+    function ls(k, v) { try { if (v === undefined) return W.localStorage.getItem(k); W.localStorage.setItem(k, v); } catch (e) { return null; } }
+
+    function builds() { return (cs.list || []).slice(); }
+    function bundle(withThumbs) {
+      var list = builds().map(function (d) { return { type: 'blueberry-contraption', version: 1, name: d.name, snap: d.snap, thumb: withThumbs ? d.thumb : '' }; });
+      return JSON.stringify({ type: 'blueberry-contraption-bundle', version: 1, count: list.length, saved: new Date().toISOString(), contraptions: list });
+    }
+    function blobOf() {
+      var full = bundle(true);
+      if (full.length <= LIMIT) return { blob: new Blob([full], { type: 'application/json' }), stripped: false };
+      return { blob: new Blob([bundle(false)], { type: 'application/json' }), stripped: true };
+    }
+
+    var note, sending = false;
+    function setNote(t) { if (note) note.textContent = t; }
+    function backup(auto) {
+      var url = (ls(KEY) || '').trim();
+      if (!WEBHOOK.test(url)) { setNote('No webhook set'); if (!auto) toast('Paste your Discord webhook URL first'); return; }
+      var all = builds();
+      if (!all.length) { setNote('Nothing to back up'); if (!auto) toast('You have no saved contraptions'); return; }
+      if (sending) return;
+      sending = true; setNote('Backing up' + (auto ? ' (auto)' : '') + '...');
+      var b = blobOf(), names = all.map(function (d) { return d.name; }).join(', ');
+      if (names.length > 1500) names = names.slice(0, 1500) + '...';
+      var fd = new FormData();
+      fd.append('payload_json', JSON.stringify({ content: 'Backup: ' + all.length + ' contraption' + (all.length === 1 ? '' : 's') + (b.stripped ? ' (thumbnails left out, too big)' : '') + '\n' + names }));
+      fd.append('files[0]', b.blob, 'contraptions-' + new Date().toISOString().slice(0, 10) + '.json');
+      fetch(url, { method: 'POST', body: fd }).then(function (r) {
+        sending = false;
+        if (r.ok || r.status === 204) { setNote('Backed up ' + all.length + ' at ' + new Date().toLocaleTimeString()); if (!auto) toast('Backed up ' + all.length + ' contraptions'); }
+        else if (r.status === 413) { setNote('Too big for Discord'); if (!auto) toast('That is too big for Discord'); }
+        else if (r.status === 401 || r.status === 404) { setNote('Webhook not found'); if (!auto) toast('That webhook does not exist'); }
+        else { setNote('Discord said ' + r.status); if (!auto) toast('Discord refused it (' + r.status + ')'); }
+      }).catch(function () { sending = false; setNote('Could not reach Discord'); if (!auto) toast('Could not reach Discord'); });
+    }
+
+    var autoOn = ls(AUTO) === '1', timer = null;
+    var onChange = cs.onChange;
+    cs.onChange = function () {
+      try { if (typeof onChange === 'function') return onChange.apply(this, arguments); }
+      finally { if (autoOn) { clearTimeout(timer); timer = setTimeout(function () { backup(true); }, 4000); } }
+    };
+
+    var input = D.createElement('input');
+    input.type = 'url'; input.className = 'search'; input.placeholder = 'Discord webhook URL'; input.autocomplete = 'off';
+    input.value = ls(KEY) || ''; input.style.cssText = 'min-width:150px;flex:1 1 150px';
+    input.oninput = function () { ls(KEY, input.value.trim()); };
+    input.addEventListener('keydown', function (e) { e.stopPropagation(); });
+    input.addEventListener('keyup', function (e) { e.stopPropagation(); });
+
+    note = BMC.info('');
+    BMC.row('build', 'Contraption backup', [input], 'Paste your own Discord webhook. Your saved contraptions are sent there as one .json file you can re-import later (Import in the toybox).');
+    BMC.row('build', 'Back up to Discord', [note, BMC.button('Back up now', function () { backup(false); })]);
+    BMC.row('build', 'Auto-backup on save', BMC.check(autoOn, function (v) { autoOn = v; ls(AUTO, v ? '1' : '0'); }), 'Sends a fresh backup a few seconds after you save, rename or delete a contraption.');
+
+    W.BMBackup = { backup: backup, bundle: bundle };
+  }
+  boot();
+})();
+</script>
+<script>
+(function () {
+  'use strict';
   function boot() {
     var W = window;
     if (!W.bp || !W.bp.game || !W.BMC || !W.BMC.row) { setTimeout(boot, 400); return; }
