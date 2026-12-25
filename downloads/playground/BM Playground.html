@@ -35,7 +35,7 @@
 <script>
 (function () {
   'use strict';
-  var VERSION = '2.2';
+  var VERSION = '2.4';
 
   (function wait() {
     if (!window.bp || !bp.game || !bp.ui || !document.querySelector('.toolbar')) { setTimeout(wait, 300); return; }
@@ -413,6 +413,7 @@
     function armDen() {
       if (!denUnlocked) return;
       if (isGuest()) { toast("Only the host can open Marten's Den"); return; }
+      if (W.BMG && W.BMG.state() && W.BMG.state().id === 'siege') { toast('Not during Zombie Siege'); return; }
       denArmed = !denArmed; refreshDen();
       if (denArmed) hidePanel();
       toast(denArmed ? 'Point at a spot and press M' : "Marten's Den cancelled");
@@ -424,6 +425,7 @@
     function startDomain() {
       if (dom) { toast("Marten's Den is already open"); return; }
       if (isGuest()) { toast("Only the host can open Marten's Den"); return; }
+      if (W.BMG && W.BMG.state() && W.BMG.state().id === 'siege') { toast('Not during Zombie Siege'); return; }
       var c = { x: ctl.wx, y: ctl.wy };
       var leaves = []; for (var i = 0; i < 46; i++) leaves.push({ u: Math.random(), v: Math.random(), s: 0.6 + Math.random() * 0.8, w: Math.random() * 6.28, c: ['#b06e3a', '#d6966e', '#8a4f24', '#c9a24a'][i % 4] });
       dom = { x: c.x, y: c.y, t0: performance.now(), next: 0, slashes: [], leaves: leaves, hits: 0, shrine: [], ring: [], swords: [], built: false };
@@ -651,10 +653,14 @@
     function box(x0, y0, x1, y1, mat) { return { pts: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], mat: mat || 'ground' }; }
     function headGone(h) { var hd = h.parts.filter(function (p) { return /head/i.test(p.name); })[0]; return !hd || hd.destroyed; }
     function zDead(z) {
-      if (!alive(z) || headGone(z) || z.alive === false) return true;
-      var t = performance.now();
-      if (z.state === 'down' || z.state === 'dead') { if (!z._bmDown) z._bmDown = t; return t - z._bmDown > 3000; }
-      z._bmDown = 0; return false;
+      return !alive(z) || headGone(z) || z.alive === false;
+    }
+    var STUCK = 20, BODY = 3;
+    function stuck(z) {
+      var x = z.parts[0].x, s = z._bmStuck;
+      if (z.state !== 'down') { z._bmStuck = null; return false; }
+      if (!s || Math.abs(x - s.x) > 1) { z._bmStuck = { x: x, t: g.time }; return false; }
+      return g.time - s.t > STUCK;
     }
     function isDown(h) { return !alive(h) || headGone(h) || (h.alive === false && !h.zombie); }
 
@@ -695,9 +701,70 @@
       knife: 1, bat: 1, crowbar: 1, spear: 1, axe: 1,
       crate: 1, plank: 1, chair: 1, table: 1
     };
-    function inZone(x, y) { for (var i = 0; i < SIEGE_ZONES.length; i++) { var z = SIEGE_ZONES[i]; if (x >= z.x0 && x <= z.x1 && y <= z.y1) return true; } return false; }
+    var PIECE = /^(crate|plank|chair|table)$/, PIECES = 24, PIECES_WAVE = 8;
+    function look(shirt, pants) {
+      function ramp(c) { return [0.45, 0.65, 0.85, 1, 1.2].map(function (m) { return [16, 8, 0].reduce(function (v, s) { return v | Math.min(255, Math.round(((c >> s) & 255) * m)) << s; }, 0); }); }
+      return { shirt: ramp(shirt), pants: ramp(pants) };
+    }
+    var CLAW = 12;
+    var KINDS = {
+      runner: { grit: 0.6, rush: 1.1, look: look(0xb0453a, 0x3a3f48) },
+      brute: { grit: 4, rush: 0.42, smash: 70, look: look(0x4a4f3c, 0x2e2a26) },
+      butcher: { name: 'The Butcher', grit: 9, rush: 0.55, smash: 130, look: look(0xc9c2b4, 0x7a2622) }
+    };
+    function horde(kind, x, y) {
+      var K = KINDS[kind], z = spawn('human', x, y);
+      z.bmSmash = CLAW;
+      if (K) {
+        z.variant = Object.assign({}, z.variant, { grit: K.grit, skinKey: 'siege-' + kind, skin: Object.assign({}, z.variant.skin, K.look) });
+        Object.defineProperty(z, 'rush', { configurable: true, get: function () { return K.rush; } });
+        if (K.smash) {
+          z.bmSmash = K.smash;
+          var damage = z.damage;
+          z.damage = function (part, amt, type) { if (type === 'crush') arguments[1] = amt * 0.25; return damage.apply(this, arguments); };
+        }
+      }
+      z.infection = 0.95;
+      return z;
+    }
+    function boss(wave, x, y) {
+      var pool = [];
+      if (W.BMLumen && W.BMLumen.found) pool.push(['lumen', 'Infected Lumen']);
+      if (W.BMKairo && W.BMKairo.found) pool.push(['kairo', 'Infected Kairo']);
+      var pick = pool.length && pool.concat([null])[(wave / 5 - 1) % (pool.length + 1)];
+      if (!pick) { var b = horde('butcher', x, y); b.bmName = KINDS.butcher.name; return b; }
+      var z = spawn(pick[0], x, y); z.bmName = pick[1]; z.bmSmash = 90; z.infection = 0.95;
+      if (z.lumen) z.lumen.armed = true;
+      return z;
+    }
+    function waveOf(w) {
+      var n = 2 + w * 2, out = [], i;
+      if (w % 5 === 0) { out.push('boss'); n -= 4; }
+      var brutes = w >= 5 ? 1 + Math.floor((w - 5) / 3) : 0, runners = w >= 3 ? Math.floor(n / 4) : 0;
+      for (i = 0; i < n; i++) out.unshift(i < brutes ? 'brute' : i < n - runners ? 'normal' : 'runner');
+      return out;
+    }
+    function smash(z, built) {
+      var L = z.limbs.get('upperTorso'); if (!L || L.gone || !z.zombie) return;
+      if (z._bmHit && g.time - z._bmHit < 0.9) return;
+      var t = L.part, down = z.state === 'down', fx = z.foe && z.foe.parts ? z.foe.parts[0].x : 0, dir = Math.sign(fx - t.x) || 1, best = null, bd = 1e9;
+      built.forEach(function (e) {
+        if (!alive(e) || !PIECE.test(e.def.id)) return;
+        e.parts.forEach(function (p) {
+          if (p.destroyed) return;
+          var r = Math.max(p.w, p.h) / 64, dx = p.x - t.x, d = Math.hypot(dx, p.y - t.y) - r;
+          if (d < 1.1 && (down || dx * dir > -0.2) && d < bd) { bd = d; best = [e, p]; }
+        });
+      });
+      if (!best) return;
+      z._bmHit = g.time;
+      try { best[0].damage(best[1], z.bmSmash, 'blunt', { x: best[1].x, y: best[1].y }, { x: dir, y: 0.2 }); } catch (e) {}
+    }
+    function inZone(x, y, bunker) { for (var i = 0; i < (bunker ? 1 : SIEGE_ZONES.length); i++) { var z = SIEGE_ZONES[i]; if (x >= z.x0 && x <= z.x1 && y <= z.y1) return true; } return false; }
     function isMetal(e) { return e.parts.some(function (p) { var m = p.mat && (p.mat.id || p.mat.name || ''); return /metal|steel|iron|titanium|alumin/i.test(String(m)); }); }
     function siegeRules(S) {
+      function fighting() { return S.phase === 'fight'; }
+      function where() { return fighting() ? 'Only the bunker during a wave' : 'Build inside the marked zones'; }
       var P = ctl.placer, saved = {}, last = 0;
       function no(msg) { var t = performance.now(); if (t - last > 700) { toast(msg); last = t; } }
       function wrap(obj, name, fn) { var orig = obj[name]; if (typeof orig !== 'function') return; saved[name] = [obj, orig]; obj[name] = function () { return fn.call(this, orig, arguments); }; }
@@ -705,15 +772,18 @@
       wrap(P, 'spawn', function (orig, a) {
         var def = a[0] || {}, pos = a[2] || {};
         if (!SIEGE_KIT[def.id]) { no((def.name || def.id || 'That') + ' is not allowed here'); return []; }
-        if (!inZone(pos.x, pos.y)) { no('Build inside the marked zones'); return []; }
+        if (!inZone(pos.x, pos.y, fighting())) { no(where()); return []; }
+        var piece = PIECE.test(def.id);
+        if (piece && S.pieces <= 0) { no('Out of building pieces, you get ' + PIECES_WAVE + ' more after each wave'); return []; }
         var r = orig.apply(this, a);
-        (r || []).forEach(function (e) { S.built.push(e); });
+        (r || []).forEach(function (e) { S.built.push(e); if (piece) S.pieces--; });
         return r;
       });
       wrap(P, 'place_', function () { no('No contraptions in Zombie Siege'); return []; });
       wrap(ctl, 'deleteEntities', function (orig, a) {
         var list = [].slice.call(a[0] || []), keep = list.filter(function (e) { return !guarded(e); });
         if (keep.length < list.length) no("You can't delete zombies or survivors");
+        if (!fighting()) keep.forEach(function (e) { if (S.built.indexOf(e) >= 0 && alive(e) && PIECE.test(e.def.id)) S.pieces++; });
         return orig.call(this, keep);
       });
       wrap(ctl, 'startGrab', function (orig, a) {
@@ -733,11 +803,11 @@
         g.entities.slice().forEach(function (e) {
           if (guarded(e) || e.destroyed) return;
           var id = e.def && e.def.id;
-          var weapon = id && SIEGE_KIT[id] && !/^(crate|plank|chair|table)$/.test(id);
-          if (!id || !SIEGE_KIT[id] || (!weapon && isMetal(e))) { g.remove(e); no((e.label || id || 'That') + ' is not allowed here'); }
+          var weapon = id && SIEGE_KIT[id] && !PIECE.test(id);
+          if (!id || !SIEGE_KIT[id] || (!weapon && isMetal(e))) { g.remove(e); if (id !== 'gore' && id !== 'debris') no((e.label || id || 'That') + ' is not allowed here'); }
         });
         var gr = ctl.grab, ge = gr && gr.part && gr.part.entity;
-        if (ge && !guarded(ge)) { var p = gr.part; if (!inZone(p.x, p.y)) { try { ctl.endGrab(); } catch (e) {} no('Build inside the marked zones'); } }
+        if (ge && !guarded(ge)) { var p = gr.part; if (!inZone(p.x, p.y, fighting())) { try { ctl.endGrab(); } catch (e) {} no(where()); } }
       };
       S.cleanup = function () { Object.keys(saved).forEach(function (n) { saved[n][0][n] = saved[n][1]; }); };
     }
@@ -745,32 +815,40 @@
     function siege() {
       var surv = [];
       for (var i = -1; i <= 1; i++) { var h = spawn('human', i * 1.6, 4.2); try { h.setTeam && h.setTeam('blue'); } catch (e) {} surv.push(h); }
-      var S = { name: 'Zombie Siege', wave: 0, zs: [], kills: 0, dead: [], phase: 'build', phaseT: performance.now() + 20000, surv: surv,
+      var S = { name: 'Zombie Siege', wave: 0, zs: [], kills: 0, dead: [], bodies: [], pieces: PIECES, phase: 'build', phaseT: performance.now() + 20000, surv: surv,
         info: function () {
           var left = S.surv.filter(function (h) { return !isDown(h) && !h.zombie && !(h.infection > 0); }).length;
           var zl = S.zs.filter(function (z) { return !zDead(z); }).length;
-          return ['Zombie Siege, wave ' + S.wave, S.phase === 'build' ? 'Next wave in ' + Math.max(0, Math.ceil((S.phaseT - performance.now()) / 1000)) + 's' : zl + ' zombies left',
+          var top = S.boss && S.phase === 'fight' && !zDead(S.boss) ? ', ' + S.boss.bmName : '';
+          return ['Zombie Siege, wave ' + S.wave + top, S.phase === 'build' ? 'Next wave in ' + Math.max(0, Math.ceil((S.phaseT - performance.now()) / 1000)) + 's' : zl + ' zombies left',
+            'Building pieces ' + S.pieces,
             'Survivors ' + left + '/3, kills ' + S.kills + ', best wave ' + best('siege')];
         },
         tick: function (now) {
           if (S.enforce) S.enforce();
-          S.zs.forEach(function (z) { var d = zDead(z), i = S.dead.indexOf(z); if (d && i < 0) { S.dead.push(z); S.kills++; } else if (!d && i >= 0) { S.dead.splice(i, 1); S.kills--; } });
+          S.zs.forEach(function (z) {
+            if (!zDead(z) && stuck(z)) { try { z.die(); } catch (e) {} }
+            if (zDead(z) && S.dead.indexOf(z) < 0) { S.dead.push(z); S.kills++; S.bodies.push({ e: z, t: g.time }); }
+          });
+          S.surv.forEach(function (h) { if (h.zombie && zDead(h) && S.dead.indexOf(h) < 0) { S.dead.push(h); S.bodies.push({ e: h, t: g.time }); } });
+          S.bodies = S.bodies.filter(function (b) { if (g.time - b.t < BODY) return true; if (alive(b.e)) g.remove(b.e); return false; });
           S.surv.forEach(function (h) { if (!alive(h) || !h.alive || h.zombie) return; var x = h.parts[0].x; if (Math.abs(x) > 6.5) { try { h.stopFighting && h.stopFighting(); h.goTo && h.goTo(0); } catch (e) {} } });
           var left = S.surv.filter(function (h) { return !isDown(h) && !h.zombie && !(h.infection > 0); }).length;
           if (!left) { var w = Math.max(0, S.wave - 1); if (w > best('siege')) setBest('siege', w); stop('The survivors fell. You cleared ' + w + ' wave' + (w === 1 ? '' : 's') + '.'); return; }
           if (S.phase === 'build' && now >= S.phaseT) {
-            S.wave++; S.phase = 'fight'; var n = 2 + S.wave * 2;
+            S.wave++; S.phase = 'fight'; S.boss = null; var list = waveOf(S.wave), n = list.length;
             for (var j = 0; j < n; j++) {
-              var side = j % 2 ? 1 : -1, x = side * (34 - Math.random() * 6);
-              var z = spawn('human', x, 2 + Math.random());
-              try { z.infect(); z.infection = 0.95; } catch (e) {}
+              var side = j % 2 ? 1 : -1, x = side * (28 + ((j >> 1) % 36) * 1.5);
+              var z = list[j] === 'boss' ? (S.boss = boss(S.wave, x, 2)) : horde(list[j], x, 2);
               S.zs.push(z);
             }
-            toast('Wave ' + S.wave + ', ' + n + ' zombies');
+            toast('Wave ' + S.wave + ', ' + n + ' zombies' + (S.boss ? ' and ' + S.boss.bmName : S.wave === 3 ? ', runners are coming' : ''));
           } else if (S.phase === 'fight') {
             var prey = S.surv.filter(function (h) { return alive(h) && h.alive && !h.zombie && !(h.infection > 0); });
             S.zs.forEach(function (z) {
               if (!z.zombie || zDead(z)) return;
+              if (z.bmSmash) smash(z, S.built);
+              if (z.lumen || z.kairo) return;
               var f = z.foe;
               if (f && alive(f) && f.alive && !f.zombie) return;
               var zx = z.parts[0].x, tgt = null, bd = 1e9;
@@ -780,9 +858,8 @@
             var zl = S.zs.filter(function (z) { return !zDead(z); }).length;
             if (!zl) {
               if (S.wave > best('siege')) setBest('siege', S.wave);
-              S.zs.forEach(function (z) { try { if (z.alive) z.die(); } catch (e) {} });
-              S.phase = 'build'; S.phaseT = now + 12000; S.zs = []; S.dead = [];
-              toast('Wave ' + S.wave + ' cleared, 12 seconds to repair');
+              S.phase = 'build'; S.phaseT = now + 12000; S.zs = []; S.pieces += PIECES_WAVE;
+              toast('Wave ' + S.wave + ' cleared, 12 seconds to repair and ' + PIECES_WAVE + ' more pieces');
             }
           }
         } };
@@ -863,7 +940,8 @@
     function zones() {
       var cx = cv.getContext('2d'), R = g.renderer;
       cx.save(); cx.setLineDash([6, 5]); cx.lineWidth = 2; cx.strokeStyle = 'rgba(226,189,87,0.85)'; cx.fillStyle = 'rgba(226,189,87,0.07)'; cx.font = '11px DotGothic16, monospace';
-      SIEGE_ZONES.forEach(function (z) {
+      SIEGE_ZONES.forEach(function (z, i) {
+        if (i && G.phase === 'fight') return;
         var a = R.worldToScreen(z.x0, -0.5), b = R.worldToScreen(z.x1, z.y1);
         var x = Math.min(a.x, b.x), y = Math.min(a.y, b.y), w = Math.abs(b.x - a.x), h = Math.abs(b.y - a.y);
         cx.fillRect(x, y, w, h); cx.strokeRect(x, y, w, h); cx.fillStyle = '#e2bd57'; cx.fillText(z.name, x + 4, y + 13); cx.fillStyle = 'rgba(226,189,87,0.07)';
@@ -1386,6 +1464,53 @@
 </script>
 <script>
 (function () {
+  'use strict';
+  var W = window;
+  function torso(e) { var L = e.limbs && (e.limbs.get('upperTorso') || e.limbs.get('body')); return (L && !L.gone && L.part) || e.parts.find(function (p) { return !p.destroyed; }); }
+
+  function allow(h, turned) {
+    h.infect = function () { if (!h.zombie && !(h.infection > 0)) h.infection = 0.001; };
+    var rise = h.rise;
+    h.rise = function () {
+      var was = h.zombie, r = rise.apply(h, arguments);
+      if (!was && h.zombie && turned) turned();
+      return r;
+    };
+  }
+
+  function prey(h, me, range) {
+    var best = null, bd = range;
+    h.game.entities.forEach(function (e) {
+      if (e === h || e.destroyed || e.prey !== true) return;
+      var p = torso(e), d = p ? Math.hypot(p.x - me.x, p.y - me.y) : bd;
+      if (d < bd) { bd = d; best = e; }
+    });
+    return best;
+  }
+
+  function hunt(h, dt, o) {
+    var S = h._sick || (h._sick = { scan: 0, leap: 2, claw: 0, down: 0 }), me = torso(h);
+    if (!me || me.frozen || (h.isGrabbed && h.isGrabbed())) return;
+    S.scan -= dt; S.leap -= dt; S.claw -= dt;
+    if (h.state === 'down' || h.state === 'getup') { S.down += dt; if (S.down > 1.2) { S.down = 0; o.kipUp(h); } } else S.down = 0;
+    if (S.scan <= 0 || !S.foe || S.foe.destroyed || !S.foe.prey) { S.scan = 0.4; S.foe = prey(h, me, 60); }
+    var foe = S.foe; if (!foe) return;
+    if (h.foe !== foe) { try { h.fight(foe, false); } catch (e) {} }
+    var L = foe.limbs && foe.limbs.get('upperTorso'), p = L && !L.gone ? L.part : torso(foe); if (!p) return;
+    var dx = p.x - me.x, dy = p.y - me.y, dist = Math.hypot(dx, dy), dir = Math.sign(dx) || 1;
+    if (h.state !== 'stand') return;
+    if (S.leap <= 0 && dist > 3 && dist < 9) { S.leap = o.leapEvery; try { h.setVelocity(dir * o.leap, 4); } catch (e) {} return; }
+    if (S.claw <= 0 && dist < 1.4) {
+      S.claw = 1;
+      try { if (L && foe.slice) foe.slice(p, o.claw, { x: p.x, y: p.y }, { x: dir, y: 0.2 }, 3, null); else foe.damage(p, o.claw, 'cut', { x: p.x, y: p.y }, { x: dir, y: 0.2 }); } catch (e) {}
+      try { if (foe.infect) foe.infect(); } catch (e) {}
+    }
+  }
+  W.BMInfect = { allow: allow, hunt: hunt };
+})();
+</script>
+<script>
+(function () {
   var W = window, D = document;
   var ID = 'lumen';
   var TOUGH = 0.2, GRIT = 8, FIGHT_HEAL = 0.1, BLOW = 90;
@@ -1554,6 +1679,7 @@
         learn(game, x, y, opt);
         var h = new HA(game, DEF, variant(), x, y, opt || {});
         bruise(h);
+        W.BMInfect.allow(h, function () { h.lumen.dashT = 0; h.lumen.trail = []; });
         h.lumen = { cd: 0.6, dashT: 0, dir: 1, trail: [], eyes: null, armed: false, born: game.time || 0 };
         return h;
       }
@@ -1568,7 +1694,7 @@
   }
 
   function ground(x) { try { return bp.game.env.standAt(x, 1e4); } catch (e) { return 0; } }
-  function living(e) { return e && !e.destroyed && e.alive === true && e.order && e.def && e.def.id !== ID; }
+  function living(e) { return e && !e.destroyed && e.alive === true && e.order && e.def && (e.def.id !== ID || e.zombie); }
   function center(e) { var L = e.limbs && (e.limbs.get('upperTorso') || e.limbs.get('body')); var p = (L && L.part) || e.parts[0]; return p; }
 
   function bruise(h) {
@@ -1598,12 +1724,14 @@
     h.lumen.burst = performance.now();
   }
 
+  var SICK = { leap: 12, leapEvery: 2.5, claw: 22, kipUp: kipUp };
   function think(h, dt) {
     var S = h.lumen, g = h.game;
     S.age = (S.age || 0) + dt;
-    if (!S.armed && S.age > 0.35) { S.armed = true; try { S.eyes = eyes(h); var held = h.heldItems ? h.heldItems() : [];
+    if (!S.armed && !h.zombie && S.age > 0.35) { S.armed = true; try { S.eyes = eyes(h); var held = h.heldItems ? h.heldItems() : [];
       if (held.length) held.forEach(function (it) { if (it.def && it.def.id === 'sword') it.prismatic = true; }); else arm(h); } catch (e) {} }
     if (!h.alive) return;
+    if (h.zombie) { W.BMInfect.hunt(h, dt, SICK); return; }
     S.cd -= dt;
     var me = center(h);
     if (!me || me.frozen) return;
@@ -1679,15 +1807,15 @@
     g.entities.forEach(function (h) {
       if (h.destroyed) return;
       if (h.lumen) {
-        var S = h.lumen, pulse = 0.75 + Math.sin(now / 260) * 0.25, dead = !h.alive;
+        var S = h.lumen, pulse = 0.75 + Math.sin(now / 260) * 0.25, dead = !h.alive, tint = h.zombie ? '150,200,90,' : '235,248,255,';
         h.order.forEach(function (L) {
           if (L.gone) return; var p = L.part, s = scr(p.x, p.y), r = Math.max(p.w, p.h) / 32 * z * 1.1;
           var gr = cx.createRadialGradient(s.x, s.y, 0, s.x, s.y, r);
-          gr.addColorStop(0, 'rgba(235,248,255,' + (dead ? 0.05 : 0.22 * pulse) + ')'); gr.addColorStop(1, 'rgba(200,235,255,0)');
+          gr.addColorStop(0, 'rgba(' + tint + (dead ? 0.05 : 0.22 * pulse) + ')'); gr.addColorStop(1, 'rgba(200,235,255,0)');
           cx.fillStyle = gr; cx.beginPath(); cx.arc(s.x, s.y, r, 0, 7); cx.fill();
         });
         var Hd = h.limbs.get('head');
-        if (Hd && !Hd.gone && !dead && S.eyes && S.eyes.length) {
+        if (Hd && !Hd.gone && !dead && !h.zombie && S.eyes && S.eyes.length) {
           var p = Hd.part, sx = 0, sy = 0; S.eyes.forEach(function (q) { var w = p.pixelToWorld(q[0] + 0.5, q[1] + 0.5); sx += w.x; sy += w.y; });
           var e = scr(sx / S.eyes.length, sy / S.eyes.length), r = z * 0.22;
           var eg = cx.createRadialGradient(e.x, e.y, 0, e.x, e.y, r);
@@ -1732,7 +1860,7 @@
     bp.game.preStepHandlers.push(step);
     guard(); setInterval(guard, 1500);
     W.requestAnimationFrame(frame);
-    W.BMLumen = { def: DEF };
+    W.BMLumen = { def: DEF, get found() { return mode.found; } };
   }
   boot();
 })();
@@ -1740,7 +1868,7 @@
 <script>
 (function () {
   var W = window, D = document;
-  var BUILD = '2.2';
+  var BUILD = '2.4';
   var URL_ = 'https://glassifying.github.io/bm-version.json';
   var SITE = 'https://glassifying.github.io/';
   var SKIP = 'bm-update-skip';
@@ -1884,6 +2012,7 @@
   var W = window, D = document;
   var ID = 'kairo';
   var KI_MAX = 800, KI_REGEN = 40, HIT_CAP = 120;
+  var GRIT = 20, SICK_GRIT = 3;
   var RAIL = 1e5;
   var BEAM_CD = 2.6, BEAM_CHARGE = 0.75, BEAM_MIN = 3.5, BEAM_MAX = 28;
   var ORB_CD = 9, ORB_MIN = 28, ORB_MAX = 140, ORB_GROW = 2.2, ORB_FLY = 1.1;
@@ -1914,7 +2043,7 @@
   }
   function variant() {
     var v = {}; for (var k in BASE) v[k] = BASE[k];
-    v.skin = LOOK; v.skinKey = 'kairo'; v.toughness = 1; v.grit = 20;
+    v.skin = LOOK; v.skinKey = 'kairo'; v.toughness = 1; v.grit = GRIT;
     return v;
   }
 
@@ -1963,7 +2092,7 @@
     if (!S.target || !living(S.target)) { var at = attackerOf(h); if (at) S.target = at; }
     S.ki = Math.max(0, S.ki - a);
     if (S.ki <= 0) { if (!S.lethal) { S.railT = 0.8; S.lethal = true; } }
-    else if (!S.power && S.powerCd <= 0 && S.ki < KI_MAX * POWER_AT) powerUp(h);
+    else if (!h.zombie && !S.power && S.powerCd <= 0 && S.ki < KI_MAX * POWER_AT) powerUp(h);
   }
   function mend(h) {
     h.order.forEach(function (L) { if (L.gone) return; var p = L.part; if (p.hp < p.maxHp) p.hp = p.maxHp; if (p.burning) p.burning = 0; if (p.temp > 60) p.temp = 30; });
@@ -2069,6 +2198,7 @@
     h.kairo.tp = { t: performance.now(), x0: from.x, y0: from.y, x1: tx, y1: gy1 + 1 };
   }
 
+  var SICK = { leap: 10, leapEvery: 3.5, claw: 28, kipUp: kipUp };
   function think(h, dt) {
     var S = h.kairo, g = h.game;
     if (S.lethal) {
@@ -2080,6 +2210,7 @@
     if (!S.shielded) { S.shielded = true; shield(h); }
     S.age = (S.age || 0) + dt;
     mend(h);
+    if (h.zombie) { W.BMInfect.hunt(h, dt, SICK); return; }
     if (!S.target) S.ki = Math.min(KI_MAX, S.ki + KI_REGEN * dt);
     S.beamCd -= dt; S.orbCd -= dt; S.tpCd -= dt; S.powerCd -= dt;
     if (S.power > 0) { S.power -= dt; if (S.power <= 0) S.power = 0; }
@@ -2189,7 +2320,7 @@
     g.entities.forEach(function (h) {
       if (!h.kairo || h.destroyed) return;
       var S = h.kairo, alive = h.alive && !S.dead, me = center(h); if (!me) return;
-      var pw = S.power > 0, col = pw ? '255,200,40' : '255,225,90', bcol = pw ? '255,170,60' : '120,220,255';
+      var pw = S.power > 0, col = h.zombie ? '150,200,90' : pw ? '255,200,40' : '255,225,90', bcol = pw ? '255,170,60' : '120,220,255';
       if (alive) {
         var fighting = pw || S.fly || S.charge || S.orb || living(S.target), pulse = (fighting ? 1 : 0.55) * (0.75 + Math.sin(now / (fighting ? 90 : 300)) * 0.25);
         h.order.forEach(function (L) { if (!L.gone) glow(L.part.x, L.part.y, Math.max(L.part.w, L.part.h) / 32 * (pw ? 1.5 : 1.1), 'rgba(' + col + ',' + (0.22 * pulse) + ')', 'rgba(' + col + ',0)'); });
@@ -2305,6 +2436,9 @@
         learn(game, x, y, opt);
         var h = new HA(game, DEF, variant(), x, y, opt || {});
         h.kairo = { ki: KI_MAX, beamCd: 1, orbCd: 3, tpCd: 1, powerCd: 0, power: 0, trail: [], railT: 0 };
+        W.BMInfect.allow(h, function () { var S = h.kairo; S.dead = S.lethal = false; S.railT = 0; S.ki = KI_MAX * 0.6; S.fly = S.charge = S.orb = S.beamOn = S.mode = S.target = null; S.power = 0; h.variant.grit = SICK_GRIT; });
+        var cure = h.cure;
+        h.cure = function () { var r = cure.apply(h, arguments); if (!h.zombie) h.variant.grit = GRIT; return r; };
         return h;
       }
     };
@@ -2321,7 +2455,7 @@
     guard(); setInterval(guard, 1500);
     bp.game.preStepHandlers.push(step);
     W.requestAnimationFrame(frame);
-    W.BMKairo = { def: DEF };
+    W.BMKairo = { def: DEF, get found() { return mode.found; } };
   }
   boot();
 })();

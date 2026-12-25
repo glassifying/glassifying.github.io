@@ -1,5 +1,5 @@
 {
-  "version": "2.2",
-  "date": "2026-12-24",
-  "notes": "BM Client is now a menu in the toolbar, and placing checkpoints works again."
+  "version": "2.4",
+  "date": "2026-12-25",
+  "notes": "Zombie Siege has runners, brutes, bosses and a limit on building pieces. Zombies no longer die as they spawn, and dead ones disappear."
 }
