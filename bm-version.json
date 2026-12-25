@@ -1,5 +1,5 @@
 {
-  "version": "2.4",
+  "version": "2.2",
   "date": "2026-12-25",
-  "notes": "Zombie Siege has runners, brutes, bosses and a limit on building pieces. Zombies no longer die as they spawn, and dead ones disappear."
+  "notes": "New BM Client menu. Zombie Siege has runners, brutes, bosses and a limit on building pieces, and survivors stay on top of the bunker."
 }
