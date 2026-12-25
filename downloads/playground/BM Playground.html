@@ -35,7 +35,7 @@
 <script>
 (function () {
   'use strict';
-  var VERSION = '2.3';
+  var VERSION = '2.2';
 
   (function wait() {
     if (!window.bp || !bp.game || !bp.ui || !document.querySelector('.toolbar')) { setTimeout(wait, 300); return; }
@@ -136,34 +136,6 @@
         ctl.placer.place_(JSON.parse(JSON.stringify(c.snap)), 'Checkpoint', { x: x, y: y });
         try { ctl.clearSelection(); } catch (e) {}
       });
-    }
-
-    var OBJ_OK = { 'crate': 1, 'table': 1, 'chair': 1, 'plank': 1, 'glass': 1, 'balloon': 1, 'glass-tank': 1, 'buoyancy-tube': 1, 'big-balloon': 1 };
-    var CAT_OK = { 'Characters': 1, 'Weapons': 1, 'Melee': 1, 'Machinery': 1, 'Vehicles': 1, 'Tools': 1 };
-    function legality() {
-      cleanTracked();
-      var set = tracked.size ? tracked : null;
-      if (!set) { set = new Set(); if (!isMP()) g.entities.forEach(function (e) { set.add(e); }); }
-      if (!set.size) { toast('Track your build first'); return; }
-      var bad = {}, ask = {}, edited = 0;
-      set.forEach(function (e) {
-        var it = itemOf(e.def.id) || e.def, cat = it.category, nm = it.name || e.def.id;
-        if (e.def.id === 'nuke') bad[nm] = 'nukes are banned';
-        else if (cat === 'Objects') { if (!OBJ_OK[e.def.id]) bad[nm] = 'not an approved material'; }
-        else if (cat === 'Explosives') { }
-        else if (cat === 'Medical') ask[nm] = 'Medical is not on the list';
-        else if (cat === 'Aircraft' || cat === 'Flight') ask[nm] = cat + ' is not on the list, might count as a vehicle';
-        else if (!CAT_OK[cat] && cat) ask[nm] = cat + ' is not on the list';
-        e.parts.forEach(function (p) { if (typeof p.hp === 'number' && p.maxHp && p.hp > p.maxHp * 1.01) edited++; });
-      });
-      var lines = [];
-      Object.keys(bad).forEach(function (k) { lines.push(['bad', k + ': ' + bad[k]]); });
-      if (edited) lines.push(['bad', edited + (edited === 1 ? ' part has' : ' parts have') + ' health above max']);
-      Object.keys(ask).forEach(function (k) { lines.push(['ask', 'Ask Ridit about ' + k + ': ' + ask[k]]); });
-      var stats = lagStats();
-      if (stats.bodies > 600) lines.push(['ask', stats.bodies + ' bodies on the map, might count as too laggy']);
-      if (!lines.length) lines.push(['ok', 'Everything in ' + (tracked.size ? 'your build' : 'the map') + ' is allowed']);
-      showReport('Tournament rules', lines);
     }
 
     var fpsS = { t: performance.now(), f: 0, fps: 0 };
@@ -382,14 +354,22 @@
         cx.fillStyle = frac > 0.6 ? '#5ad35a' : frac > 0.3 ? '#f0c030' : '#ff4040'; cx.fillRect(x + 7, by, bw * Math.max(0, Math.min(1, frac)), 4);
       }
     }
+    function edge(sel) { var n = D.querySelector(sel), b = n && n.getBoundingClientRect(); return b && b.width && b.height ? b : null; }
+    function replaySpot(r) {
+      var cat = edge('.catalog'), bar = edge('.toolbar'), hud = edge('#bmg-hud'), left = 0, top = 0;
+      if (cat && cat.left <= r.left + 1 && cat.width < r.width * 0.7) left = cat.right - r.left;
+      [bar, hud].forEach(function (b) { if (b && b.top - r.top < r.height / 3) top = Math.max(top, b.bottom - r.top); });
+      return { x: (left + r.width) / 2, y: top + 20 };
+    }
     function drawReplay(now, r) {
+      var spot = replaySpot(r);
       var fr = replay.frames, t0 = fr[0].t, el = (now - replay.start) * replay.speed, i = replay.i;
       while (i < fr.length - 1 && fr[i + 1].t - t0 <= el) i++;
       replay.i = i;
       cx.fillStyle = 'rgba(8,8,8,0.72)'; cx.fillRect(0, 0, r.width, r.height);
       var f = fr[i].f;
       for (var j = 0; j < f.length; j += 5) drawBoxPart({ x: f[j], y: f[j + 1], a: f[j + 2], w: f[j + 3] * U, h: f[j + 4] * U }, 'rgba(226,189,87,0.9)', 'rgba(226,189,87,0.12)');
-      label('Replay ' + ((fr[i].t - t0) / 1000).toFixed(2) + 's / ' + ((fr[fr.length - 1].t - t0) / 1000).toFixed(1) + 's   x' + replay.speed + '   Esc to stop', r.width / 2, 24, '#e2bd57');
+      label('Replay ' + ((fr[i].t - t0) / 1000).toFixed(2) + 's / ' + ((fr[fr.length - 1].t - t0) / 1000).toFixed(1) + 's   x' + replay.speed + '   Esc to stop', spot.x, spot.y, '#e2bd57');
       if (i >= fr.length - 1) { if (!replay.end) replay.end = now; if (now - replay.end > 1200) replay = null; }
     }
 
@@ -525,16 +505,15 @@
       '#bmc .bmc-ctl{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;min-width:0}',
       '#bmc [hidden],.bmc-hud[hidden]{display:none}',
       '#bmc .panel-title img{height:15px;margin-right:8px;vertical-align:-2px;image-rendering:pixelated}',
-      '.bmc-report div{padding:5px 0;border-bottom:1px solid #2a2d31}.bmc-report .bad{color:#e48a7f}.bmc-report .ask{color:var(--accent)}',
       '.battle-banner.bmc-hud{display:block;text-align:center;pointer-events:none!important}.bmc-hud[hidden]{display:none!important}.bmc-hud b{color:var(--accent);font-weight:400}'
     ].join('\n');
     D.head.appendChild(css);
 
     function el(tag, cls, text) { var e = D.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
-    var made = ui.overlay('panel settings-panel'), over = made.overlay, P = made.box, extra = [over];
+    var made = ui.overlay('panel settings-panel'), over = made.overlay, P = made.box;
     P.id = 'bmc';
     var builtIn = ui.overlays;
-    ui.overlays = function () { return builtIn.call(ui).concat(extra); };
+    ui.overlays = function () { return builtIn.call(ui).concat(over); };
     function hidePanel() { ui.hide(over); }
     function click() { try { g.sound.unlock(); g.sound.ui('click'); } catch (e) {} }
 
@@ -564,7 +543,6 @@
     var trackNote = info(), cps = el('select', 'tb-select'), perfNote = info();
     row('build', 'Tracking', [trackNote, button('Track selection', trackFromSelection)], 'Select your build in the scene first. Display options and checkpoints follow it');
     row('build', 'Checkpoint', [cps, button('Save', function () { checkpoint(true); if (tracked.size) toast('Checkpoint saved'); }), button('Place', function () { restore(+cps.value || 0); })], 'Saves by itself whenever the build changes');
-    row('build', 'Tournament rules', button('Check', legality), 'Checks your build against the approved items');
     [['dmg', 'Damage numbers'], ['hover', 'Health under the cursor'], ['aim', 'Aim lines'], ['wires', 'Wires', 'Inputs are blue, outputs are orange'], ['sensors', 'Sensor range'],
       ['jiggle', 'Shaking parts', 'Marks parts of your build that spin or shake'], ['com', 'Center of mass', 'For the build you track'], ['lag', 'Performance']].forEach(function (o) {
       var c = check(S[o[0]], function (v) { S[o[0]] = v; saveS(); refresh(); }), r = row('display', o[1], c, o[2]);
@@ -622,15 +600,6 @@
     }
     W.setInterval(refresh, 500);
 
-    var rep = ui.overlay('panel'); extra.push(rep.overlay);
-    function showReport(name, lines) {
-      var list = el('div', 'bmc-report'), b = el('button', 'panel-close', 'Close');
-      lines.forEach(function (l) { list.appendChild(el('div', l[0], l[1])); });
-      b.onclick = function () { ui.hide(rep.overlay); };
-      rep.box.replaceChildren(el('div', 'panel-title', name), list, b);
-      if (rep.overlay.classList.contains('hidden')) ui.toggle(rep.overlay);
-    }
-
     function toggle(show) {
       if (show !== undefined && show !== over.classList.contains('hidden')) return;
       ui.toggle(over); refresh();
@@ -658,7 +627,7 @@
       if (rsDown && !rsUsed) toggle();
       rsDown = rsUsed = false;
     }, true);
-    W.BMC = { special: function () { return special; }, version: VERSION, toggle: toggle, track: trackFromSelection, checkpoint: checkpoint, restore: restore, legality: legality, settings: S, tracked: function () { return tracked; }, domain: startDomain, armDen: armDen,
+    W.BMC = { special: function () { return special; }, version: VERSION, toggle: toggle, track: trackFromSelection, checkpoint: checkpoint, restore: restore, settings: S, tracked: function () { return tracked; }, domain: startDomain, armDen: armDen,
       row: row, button: button, check: check, info: info, hide: hidePanel, showSection: showSection };
   }
 })();
@@ -1771,7 +1740,7 @@
 <script>
 (function () {
   var W = window, D = document;
-  var BUILD = '2.3';
+  var BUILD = '2.2';
   var URL_ = 'https://glassifying.github.io/bm-version.json';
   var SITE = 'https://glassifying.github.io/';
   var SKIP = 'bm-update-skip';
