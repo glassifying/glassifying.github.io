@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Blueberry Playground · Beech Marten</title>
+<title>Blueberry Playground</title>
 <script src="/cloak.js"></script>
 <script>(function(){var u;try{u=sessionStorage.getItem("bmpg")==="1";}catch(e){u=false;}if(!u)document.documentElement.className="gated";})();</script>
 <style>
@@ -24,9 +24,10 @@
   .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px}
   .card.game{flex-direction:row;align-items:center;justify-content:space-between;gap:14px}
   .gname{font-weight:700;font-size:15px}
+  .gnote{font-size:13px;color:#5b7aa6;margin-top:4px}
   .thumb{height:120px;border-radius:9px;background:var(--soft) center/cover no-repeat;border:1px solid var(--line)}
   .thumb.none{display:flex;align-items:center;justify-content:center;color:#9bb4d6;font-size:12px}
-  .thumb.none::after{content:"Beech Marten"}
+  .thumb.none::after{content:"No preview"}
   .bname{font-weight:600;font-size:14px}
   .brow{display:flex;flex-wrap:wrap;gap:8px}
   .btn{display:inline-block;background:var(--blue);color:#fff;text-decoration:none;font-weight:600;font-size:13px;padding:9px 13px;border-radius:8px;border:1px solid var(--blue);white-space:nowrap;cursor:pointer}
@@ -55,13 +56,13 @@
 <div class="real">
 <div class="top"><div class="in">
   <h1>Blueberry Playground</h1>
-  <p>The Beech Marten physics sandbox build.</p>
+  <p>A physics sandbox.</p>
 </div></div>
 
 <div class="wrap">
   <div class="tool">
     <div class="th">Logo Stamper</div>
-    <div class="ts">Drop in a contraption file and it stamps your Beech Marten mark onto its thumbnail — then download the branded file back.</div>
+    <div class="ts">Drop in a contraption file and it stamps your logo onto its thumbnail — then download the stamped file back.</div>
     <label class="drop" id="drop"><input type="file" id="pick" accept=".json" multiple hidden><span>Choose contraption file(s) — or drag them here</span></label>
     <div class="results" id="results"></div>
   </div>
@@ -69,7 +70,10 @@
   <h2>Games</h2>
   <div class="grid">
     <div class="card game">
-      <div class="gname">BM Playground · v2.2</div>
+      <div>
+        <div class="gname">BM Playground · v2.2</div>
+        <div class="gnote">The browser version now saves. No download needed.</div>
+      </div>
       <div class="brow">
         <a class="btn" href="playground/BM%20Playground.html" download="BM Playground.html">⬇ Download</a>
         <a class="btn ghost" href="playground/BM%20Playground.html" target="_blank" rel="noopener">▶ Play in browser</a>
@@ -78,7 +82,7 @@
   </div>
 
 </div>
-<div class="foot">Beech Marten · Blueberry Playground.</div>
+<div class="foot">Blueberry Playground.</div>
 </div>
 <div class="decoy" id="decoy"></div>
 <script>
